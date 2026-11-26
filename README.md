@@ -116,14 +116,15 @@ Cada hito produce una versión funcional y verificable en el teléfono antes de 
 ### Hito 3 — Importación de sonidos locales y Recortador de audio
 **Objetivo:** Cargar cualquier audio del teléfono, cortar el fragmento deseado y asignarlo a un botón.
 
-- [ ] Integrar `expo-document-picker` para seleccionar archivos de audio locales (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.aac`).
-- [ ] Copiar el archivo seleccionado a una carpeta privada persistente dentro de `FileSystem.documentDirectory` (evitando que se pierda si se limpia la caché).
-- [ ] Implementar el componente `AudioTrimmer`:
+- [x] Integrar `expo-document-picker` para seleccionar archivos de audio locales (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.aac`).
+- [x] Copiar el archivo seleccionado a una carpeta privada persistente dentro de `FileSystem.documentDirectory` (evitando que se pierda si se limpia la caché).
+- [x] Implementar el componente `AudioTrimmer`:
   - Mostrar duración total del audio y rango seleccionado (`startMs` y `endMs`).
   - Controles deslizantes/arrastrables e inputs numéricos de ajuste fino (en segundos/décimas).
   - Botón de **Previsualizar recorte** que reproduzca únicamente desde `startMs` hasta `endMs`.
-- [ ] Conectar `audioEngine` para que, al reproducir el botón en el tablero, inicie en `startMs` y corte automáticamente al llegar a `endMs`.
-- [ ] Limpiar el archivo local del almacenamiento si se elimina el botón dueño de ese audio.
+  - Límite máximo de **1 minuto (60 s)** por botón: al importar o recortar un audio más largo, el final queda bloqueado en un máximo de 1 minuto desde el inicio.
+- [x] Conectar `audioEngine` para que, al reproducir el botón en el tablero, inicie en `startMs` y corte automáticamente al llegar a `endMs`.
+- [x] Limpiar el archivo local del almacenamiento si se elimina el botón dueño de ese audio.
 
 **Criterio de término:** Se puede elegir una canción o audio largo del teléfono, recortar un tramo de 2 segundos, asignarlo a un botón con color y emoji, y al presionarlo repetidas veces solo suena y se reinicia ese tramo exacto.
 
@@ -147,7 +148,8 @@ Cada hito produce una versión funcional y verificable en el teléfono antes de 
 **Objetivo:** Llevar la aplicación a un estado estable para uso diario en el teléfono.
 
 - [ ] Optimizar latencia de disparo (precarga de buffers/players al iniciar y limpieza correcta de memoria al desmontar o eliminar botones).
-- [ ] Pulido visual de la interfaz (UI/UX): limpiar las tarjetas de botones (quitar el lápiz `✏️` y pasar edición a pulsación larga o modo "Editar" en cabecera), afinar tipografía, espaciados y reemplazar `SafeAreaView` por `react-native-safe-area-context`.
+- [ ] **Apartado independiente para editar/gestionar botones**: quitar el botón de edición (`✏️`) y cualquier acción de edición de la pantalla principal del tablero; mover la creación, edición, recorte y eliminación de botones a una pestaña/apartado separado.
+- [ ] **Rediseño visual completo de la UI/UX**: renovar la interfaz para que se vea moderna, pulida y pensada para teléfono (pads limpios y expresivos, mejor jerarquía visual, navegación inferior cómoda, animaciones/estados claros y reemplazo de `SafeAreaView` por `react-native-safe-area-context`).
 - [ ] Mejorar UX táctil: soporte opcional de vibración suave (`expo-haptics`), soporte correcto en distintos tamaños de pantalla y orientación portrait/landscape.
 - [ ] Diseñar ícono de la app, adaptive icon y splash screen en `assets/` + `app.json`.
 - [ ] Ejecutar diagnóstico (`npx expo-doctor`, `npx tsc --noEmit`).

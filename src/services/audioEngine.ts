@@ -5,7 +5,11 @@ import {
   type AudioPlayer,
   type AudioStatus,
 } from 'expo-audio';
+import { File } from 'expo-file-system';
+import { Platform } from 'react-native';
 import { SoundButtonItem } from '../types/sound';
+
+const MAX_RAM_PRELOAD_BYTES = 5 * 1024 * 1024; // 5 MB
 
 type ActiveListener = (activeIds: Set<string>) => void;
 
@@ -135,13 +139,25 @@ class SoundboardAudioEngine {
     return { startSec, endSec, hasCustomEnd, expectedDurationMs };
   }
 
+  private shouldPreloadInRam(uri: string): boolean {
+    if (!uri || uri.startsWith('data:')) return false;
+    if (Platform.OS === 'web') return true;
+    try {
+      const file = new File(uri);
+      if (file.exists && typeof file.size === 'number') {
+        return file.size <= MAX_RAM_PRELOAD_BYTES;
+      }
+    } catch {}
+    return false;
+  }
+
   async preloadButtons(buttons: SoundButtonItem[]): Promise<void> {
     await this.init();
 
     await Promise.all(
       buttons.map(async (btn) => {
         if (!btn.uri) return;
-        if (!btn.uri.startsWith('data:')) {
+        if (this.shouldPreloadInRam(btn.uri)) {
           await preload({ uri: btn.uri }).catch(() => {});
         }
         const entry = this.getOrCreateEntry(btn);

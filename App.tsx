@@ -105,12 +105,21 @@ export default function App() {
   };
 
   const handleSaveButton = async (savedItem: SoundButtonItem) => {
+    const previous = buttons.find((b) => b.id === savedItem.id);
     await audioEngine.removeFromCache(savedItem.id);
 
-    const exists = buttons.some((b) => b.id === savedItem.id);
+    const exists = Boolean(previous);
     const updated = exists
       ? buttons.map((b) => (b.id === savedItem.id ? savedItem : b))
       : [savedItem, ...buttons];
+
+    if (
+      previous &&
+      previous.uri !== savedItem.uri &&
+      !updated.some((b) => b.uri === previous.uri)
+    ) {
+      await deleteLocalAudioIfOwned(previous.uri);
+    }
 
     setButtons(updated);
     await saveSoundButtons(updated);
@@ -123,11 +132,12 @@ export default function App() {
   const handleDeleteButton = async (id: string) => {
     const target = buttons.find((b) => b.id === id);
     await audioEngine.removeFromCache(id);
-    if (target) {
+
+    const updated = buttons.filter((b) => b.id !== id);
+    if (target && !updated.some((b) => b.uri === target.uri)) {
       await deleteLocalAudioIfOwned(target.uri);
     }
 
-    const updated = buttons.filter((b) => b.id !== id);
     setButtons(updated);
     await saveSoundButtons(updated);
 

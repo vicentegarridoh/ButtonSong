@@ -12,13 +12,17 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
 import { audioEngine } from '../services/audioEngine';
+import { copyAudioFileToPermanentStorage } from '../services/storageService';
 import {
   BUTTON_COLORS,
   BUTTON_EMOJIS,
   EDITABLE_CATEGORIES,
   SoundButtonItem,
+  SoundSourceType,
 } from '../types/sound';
+import { AudioTrimmer, MAX_CLIP_DURATION_MS } from './AudioTrimmer';
 
 interface ButtonEditorModalProps {
   visible: boolean;
@@ -43,11 +47,20 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
   const [color, setColor] = useState(BUTTON_COLORS[0]);
   const [category, setCategory] = useState('custom');
   const [isFavorite, setIsFavorite] = useState(false);
-  const [selectedPresetId, setSelectedPresetId] = useState<string>('');
+
+  const [sourceMode, setSourceMode] = useState<'file' | 'preset'>('file');
+  const [sourceType, setSourceType] = useState<SoundSourceType>('file');
+  const [audioUri, setAudioUri] = useState('');
+  const [pickedFileName, setPickedFileName] = useState('');
+  const [startMs, setStartMs] = useState(0);
+  const [endMs, setEndMs] = useState(0);
+  const [totalDurationMs, setTotalDurationMs] = useState(0);
+  const [selectedPresetId, setSelectedPresetId] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
+    audioEngine.stopAll();
 
     if (editingItem) {
       setName(editingItem.name);
@@ -58,40 +71,107 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
       setColor(editingItem.color);
       setCategory(editingItem.category || 'custom');
       setIsFavorite(editingItem.isFavorite);
+
+      const isPreset = editingItem.sourceType === 'preset';
+      setSourceMode(isPreset ? 'preset' : 'file');
+      setSourceType(editingItem.sourceType);
+      setAudioUri(editingItem.uri);
+      setPickedFileName(
+        isPreset
+          ? ''
+          : decodeURIComponent(editingItem.uri.split('/').pop() || 'Audio local')
+      );
+      setStartMs(editingItem.startMs || 0);
+      setEndMs(editingItem.endMs || editingItem.durationMs || 0);
+      setTotalDurationMs(editingItem.durationMs || 0);
+
       const matchingPreset = availablePresets.find(
         (p) => p.uri === editingItem.uri
       );
       setSelectedPresetId(matchingPreset?.id || '');
     } else {
-      const firstPreset = availablePresets[0];
       setName('');
       setEmoji('🔊');
       setCustomEmoji('');
       setColor(BUTTON_COLORS[0]);
       setCategory('custom');
       setIsFavorite(false);
-      setSelectedPresetId(firstPreset?.id || '');
+      setSourceMode('file');
+      setSourceType('file');
+      setAudioUri('');
+      setPickedFileName('');
+      setStartMs(0);
+      setEndMs(0);
+      setTotalDurationMs(0);
+      setSelectedPresetId('');
     }
   }, [visible, editingItem, availablePresets]);
 
-  const activePreset = availablePresets.find((p) => p.id === selectedPresetId);
+  const handlePickLocalAudio = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['audio/*', 'public.audio'],
+        copyToCacheDirectory: true,
+      });
+
+      if (result.canceled || !result.assets || result.assets.length === 0) {
+        return;
+      }
+
+      const asset = result.assets[0];
+      setAudioUri(asset.uri);
+      setSourceType('file');
+      setPickedFileName(asset.name || 'Audio seleccionado');
+      setSelectedPresetId('');
+      setStartMs(0);
+      setEndMs(0);
+      setTotalDurationMs(0);
+
+      if (!name.trim() && asset.name) {
+        const cleanTitle = asset.name.replace(/\.[^/.]+$/, '').slice(0, 32);
+        setName(cleanTitle);
+      }
+    } catch (err) {
+      console.warn('Error al elegir archivo:', err);
+      if (Platform.OS === 'web') {
+        window.alert('No se pudo abrir el selector de archivos.');
+      } else {
+        Alert.alert('Error', 'No se pudo seleccionar el archivo de audio.');
+      }
+    }
+  };
 
   const handleSelectPreset = (preset: SoundButtonItem) => {
     setSelectedPresetId(preset.id);
+    setAudioUri(preset.uri);
+    setSourceType('preset');
+    setPickedFileName('');
+    setStartMs(0);
+    setEndMs(preset.durationMs);
+    setTotalDurationMs(preset.durationMs);
+
     if (!editingItem && !name.trim()) {
       setName(preset.name);
     }
-    audioEngine.playButton(preset);
   };
 
   const handleCustomEmojiChange = (text: string) => {
     setCustomEmoji(text);
     const trimmed = text.trim();
     if (trimmed) {
-      // Tomar el primer grafema / emoji ingresado
       const chars = Array.from(trimmed);
       setEmoji(chars[0] || '🔊');
     }
+  };
+
+  const handleRangeChange = (
+    nextStartMs: number,
+    nextEndMs: number,
+    detectedTotalMs: number
+  ) => {
+    setStartMs(nextStartMs);
+    setEndMs(nextEndMs);
+    setTotalDurationMs(detectedTotalMs);
   };
 
   const handleSavePress = async () => {
@@ -105,35 +185,45 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
       return;
     }
 
-    const chosenUri = editingItem
-      ? activePreset?.uri || editingItem.uri
-      : activePreset?.uri || '';
-
-    if (!chosenUri) {
+    if (!audioUri) {
       if (Platform.OS === 'web') {
-        window.alert('Selecciona un sonido base para el botón.');
+        window.alert('Selecciona un archivo de audio o un sonido preset.');
       } else {
-        Alert.alert('Falta el sonido', 'Selecciona un sonido base para este botón.');
+        Alert.alert(
+          'Falta el sonido',
+          'Elige un archivo de audio local o selecciona un sonido incluido.'
+        );
       }
       return;
     }
 
     setSaving(true);
     try {
+      const finalUri =
+        sourceType === 'file'
+          ? await copyAudioFileToPermanentStorage(audioUri, pickedFileName)
+          : audioUri;
+
+      const safeTotal = Math.max(300, totalDurationMs || endMs || 1000);
+      const safeStart = Math.max(0, Math.min(startMs, safeTotal - 100));
+      const rawEnd =
+        endMs > safeStart ? Math.min(endMs, safeTotal) : safeTotal;
+      const safeEnd = Math.min(rawEnd, safeStart + MAX_CLIP_DURATION_MS);
+
       const item: SoundButtonItem = {
-        id: editingItem?.id || `btn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        id:
+          editingItem?.id ||
+          `btn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         name: cleanName,
         emoji: emoji || '🔊',
         color,
         category,
-        uri: chosenUri,
-        startMs: editingItem ? editingItem.startMs : 0,
-        endMs: activePreset ? activePreset.durationMs : editingItem?.endMs,
-        durationMs: activePreset
-          ? activePreset.durationMs
-          : editingItem?.durationMs || 1000,
+        uri: finalUri,
+        startMs: safeStart,
+        endMs: safeEnd,
+        durationMs: safeTotal,
         isFavorite,
-        sourceType: editingItem?.sourceType || 'preset',
+        sourceType,
         sourceUrl: editingItem?.sourceUrl,
         createdAt: editingItem?.createdAt || Date.now(),
       };
@@ -223,6 +313,110 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
                 </View>
               </View>
             </View>
+
+            {/* Origen del sonido */}
+            <Text style={styles.label}>Origen del sonido</Text>
+            <View style={styles.modeTabs}>
+              <Pressable
+                onPress={() => setSourceMode('file')}
+                style={[
+                  styles.modeTab,
+                  sourceMode === 'file' && {
+                    borderColor: color,
+                    backgroundColor: `${color}26`,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.modeTabText,
+                    sourceMode === 'file' && styles.modeTabTextActive,
+                  ]}
+                >
+                  📁 Audio local
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setSourceMode('preset')}
+                style={[
+                  styles.modeTab,
+                  sourceMode === 'preset' && {
+                    borderColor: color,
+                    backgroundColor: `${color}26`,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.modeTabText,
+                    sourceMode === 'preset' && styles.modeTabTextActive,
+                  ]}
+                >
+                  🎹 Sonido incluido
+                </Text>
+              </Pressable>
+            </View>
+
+            {sourceMode === 'file' ? (
+              <View style={styles.pickerBox}>
+                <Pressable
+                  onPress={handlePickLocalAudio}
+                  style={[styles.pickFileBtn, { borderColor: color }]}
+                >
+                  <Text style={styles.pickFileIcon}>📂</Text>
+                  <View style={styles.pickFileTextWrap}>
+                    <Text style={styles.pickFileTitle}>
+                      {audioUri && sourceType === 'file'
+                        ? 'Cambiar archivo de audio'
+                        : 'Elegir audio del teléfono'}
+                    </Text>
+                    <Text style={styles.pickFileSubtitle} numberOfLines={1}>
+                      {pickedFileName || 'Formatos: MP3, WAV, M4A, OGG, AAC'}
+                    </Text>
+                  </View>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.presetList}>
+                {availablePresets.map((preset) => {
+                  const selected =
+                    selectedPresetId === preset.id ||
+                    (sourceType === 'preset' && audioUri === preset.uri);
+                  return (
+                    <Pressable
+                      key={preset.id}
+                      onPress={() => handleSelectPreset(preset)}
+                      style={[
+                        styles.presetRow,
+                        selected && {
+                          borderColor: color,
+                          backgroundColor: `${color}22`,
+                        },
+                      ]}
+                    >
+                      <Text style={styles.presetEmoji}>{preset.emoji}</Text>
+                      <Text style={styles.presetName}>{preset.name}</Text>
+                      <Text style={styles.presetPlayTag}>
+                        {selected ? '✓ Elegido' : 'Elegir'}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+
+            {/* Recortador de audio cuando ya hay un sonido cargado */}
+            {Boolean(audioUri) && (
+              <AudioTrimmer
+                uri={audioUri}
+                accentColor={color}
+                initialDurationMs={totalDurationMs}
+                startMs={startMs}
+                endMs={endMs}
+                onChangeRange={handleRangeChange}
+              />
+            )}
 
             {/* Nombre */}
             <Text style={styles.label}>Nombre del botón</Text>
@@ -329,33 +523,6 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
               </Text>
             </Pressable>
 
-            {/* Selector de sonido base (se ampliará en Hito 3 y 4 con locales/web/recorte) */}
-            <Text style={styles.label}>Sonido base (toca para probar)</Text>
-            <View style={styles.presetList}>
-              {availablePresets.map((preset) => {
-                const selected = selectedPresetId === preset.id;
-                return (
-                  <Pressable
-                    key={preset.id}
-                    onPress={() => handleSelectPreset(preset)}
-                    style={[
-                      styles.presetRow,
-                      selected && {
-                        borderColor: color,
-                        backgroundColor: `${color}22`,
-                      },
-                    ]}
-                  >
-                    <Text style={styles.presetEmoji}>{preset.emoji}</Text>
-                    <Text style={styles.presetName}>{preset.name}</Text>
-                    <Text style={styles.presetPlayTag}>
-                      {selected ? '✓ Elegido' : '▶ Probar'}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
             {/* Eliminar botón */}
             {editingItem && (
               <Pressable onPress={handleDeletePress} style={styles.deleteBtn}>
@@ -420,11 +587,11 @@ const styles = StyleSheet.create({
   },
   previewSection: {
     alignItems: 'center',
-    marginBottom: 18,
+    marginBottom: 14,
   },
   previewOuter: {
-    width: 150,
-    height: 126,
+    width: 146,
+    height: 120,
     position: 'relative',
   },
   previewShadow: {
@@ -447,7 +614,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   previewEmoji: {
-    fontSize: 34,
+    fontSize: 32,
   },
   previewName: {
     color: '#F8FAFC',
@@ -460,14 +627,95 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     marginBottom: 8,
-    marginTop: 12,
+    marginTop: 14,
   },
   labelRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 12,
+    marginTop: 14,
     marginBottom: 8,
+  },
+  modeTabs: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  modeTab: {
+    flex: 1,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    backgroundColor: '#1E293B',
+    borderWidth: 1.5,
+    borderColor: '#334155',
+    alignItems: 'center',
+  },
+  modeTabText: {
+    color: '#94A3B8',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  modeTabTextActive: {
+    color: '#F8FAFC',
+  },
+  pickerBox: {
+    marginTop: 10,
+  },
+  pickFileBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1E293B',
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    gap: 12,
+  },
+  pickFileIcon: {
+    fontSize: 26,
+  },
+  pickFileTextWrap: {
+    flex: 1,
+  },
+  pickFileTitle: {
+    color: '#F8FAFC',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  pickFileSubtitle: {
+    color: '#94A3B8',
+    fontSize: 12,
+    marginTop: 2,
+  },
+  presetList: {
+    marginTop: 10,
+    gap: 8,
+  },
+  presetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1E293B',
+    borderWidth: 1.5,
+    borderColor: '#334155',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 10,
+  },
+  presetEmoji: {
+    fontSize: 20,
+  },
+  presetName: {
+    flex: 1,
+    color: '#F8FAFC',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  presetPlayTag: {
+    color: '#94A3B8',
+    fontSize: 12,
+    fontWeight: '700',
   },
   input: {
     backgroundColor: '#1E293B',
@@ -567,34 +815,6 @@ const styles = StyleSheet.create({
   favoriteToggleText: {
     color: '#F8FAFC',
     fontSize: 14,
-    fontWeight: '700',
-  },
-  presetList: {
-    gap: 8,
-  },
-  presetRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1E293B',
-    borderWidth: 1.5,
-    borderColor: '#334155',
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 10,
-  },
-  presetEmoji: {
-    fontSize: 20,
-  },
-  presetName: {
-    flex: 1,
-    color: '#F8FAFC',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  presetPlayTag: {
-    color: '#94A3B8',
-    fontSize: 12,
     fontWeight: '700',
   },
   deleteBtn: {

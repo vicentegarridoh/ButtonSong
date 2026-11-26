@@ -49,6 +49,51 @@ export function getOwnedSoundsDirectory(): Directory | null {
   return dir;
 }
 
+export function isOwnedSoundUri(uri: string): boolean {
+  if (Platform.OS === 'web' || !uri) return false;
+  try {
+    const soundsDir = new Directory(Paths.document, SOUNDS_DIR_NAME);
+    return uri.startsWith(soundsDir.uri);
+  } catch {
+    return false;
+  }
+}
+
+export async function copyAudioFileToPermanentStorage(
+  sourceUri: string,
+  originalName?: string
+): Promise<string> {
+  if (
+    Platform.OS === 'web' ||
+    !sourceUri ||
+    sourceUri.startsWith('data:') ||
+    isOwnedSoundUri(sourceUri)
+  ) {
+    return sourceUri;
+  }
+
+  try {
+    const soundsDir = getOwnedSoundsDirectory();
+    if (!soundsDir) return sourceUri;
+
+    const extMatch = (originalName || sourceUri).match(
+      /\.(mp3|wav|m4a|ogg|aac|flac|opus)$/i
+    );
+    const ext = extMatch ? extMatch[0].toLowerCase() : '.mp3';
+    const fileName = `snd_${Date.now()}_${Math.random()
+      .toString(36)
+      .slice(2, 7)}${ext}`;
+
+    const destFile = new File(soundsDir, fileName);
+    const srcFile = new File(sourceUri);
+    await srcFile.copy(destFile);
+    return destFile.uri;
+  } catch (err) {
+    console.warn('No se pudo copiar el audio al almacenamiento interno:', err);
+    return sourceUri;
+  }
+}
+
 export async function loadSoundButtons(): Promise<SoundButtonItem[]> {
   const presets = await loadPresetSoundButtons();
   const presetMap = new Map(presets.map((p) => [p.id, p]));
@@ -71,7 +116,6 @@ export async function loadSoundButtons(): Promise<SoundButtonItem[]> {
         if (matched) {
           return { ...item, uri: matched.uri };
         }
-        // Si el usuario creó un botón personalizado usando el audio de un preset
         const matchedByUri = presets.find(
           (p) => p.uri === item.uri || item.uri.endsWith(`/${p.id}.wav`)
         );
@@ -96,14 +140,11 @@ export async function saveSoundButtons(buttons: SoundButtonItem[]): Promise<void
 }
 
 export async function deleteLocalAudioIfOwned(uri: string): Promise<void> {
-  if (Platform.OS === 'web' || !uri) return;
+  if (!isOwnedSoundUri(uri)) return;
   try {
-    const soundsDir = new Directory(Paths.document, SOUNDS_DIR_NAME);
-    if (uri.startsWith(soundsDir.uri)) {
-      const target = new File(uri);
-      if (target.exists) {
-        target.delete();
-      }
+    const target = new File(uri);
+    if (target.exists) {
+      target.delete();
     }
   } catch {}
 }
