@@ -1,0 +1,14 @@
+{
+  "name": "buttonsong-server",
+  "version": "1.0.0",
+  "description": "Servidor auxiliar local para ButtonSong (extracción y recorte de audio desde URLs web/YouTube)",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "youtube-dl-exec": "^3.0.12"
+  }
+}

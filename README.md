@@ -133,12 +133,12 @@ Cada hito produce una versión funcional y verificable en el teléfono antes de 
 ### Hito 4 — Importación de sonidos desde la Web
 **Objetivo:** Traer sonidos desde internet (URLs directas o enlaces web/video) directamente hacia la app.
 
-- [ ] **Modo URL directa**: permitir pegar el enlace de un archivo de audio (`.mp3`, `.wav`, etc.), validarlo, descargarlo localmente con `expo-file-system` y enviarlo al recortador de audio (Hito 3).
-- [ ] **Modo Extractor Web / YouTube (servidor auxiliar)**:
+- [x] **Modo URL directa**: permitir pegar el enlace de un archivo de audio (`.mp3`, `.wav`, etc.), validarlo, descargarlo localmente con `expo-file-system` y enviarlo al recortador de audio (Hito 3, con límite de 1 minuto).
+- [x] **Modo Extractor Web / YouTube (servidor auxiliar)**:
   - Levantar un servicio ligero en `server/` (Express + `yt-dlp` / `ffmpeg`, basado en `Buttong/server`) que reciba una URL, extraiga el audio y lo sirva temporalmente por red local.
   - Permitir configurar o detectar la IP del servidor desde la app y probar conexión (`/api/health`).
-  - Una vez extraído, descargarlo al almacenamiento permanente del teléfono y abrirlo en el `AudioTrimmer` para cortar la parte deseada antes de crear el botón.
-- [ ] Manejar estados de descarga (progreso/spinner), errores de red, URLs inválidas y límite de duración.
+  - Una vez extraído, descargarlo al almacenamiento permanente del teléfono y abrirlo en el `AudioTrimmer` para cortar la parte deseada (máximo 1 minuto) antes de crear el botón.
+- [x] Manejar estados de descarga (progreso/spinner), errores de red, URLs inválidas y límite de duración.
 
 **Criterio de término:** Desde una URL web, el audio se descarga al teléfono, se recorta el fragmento útil y queda guardado en el tablero funcionando 100% offline.
 
@@ -156,6 +156,14 @@ Cada hito produce una versión funcional y verificable en el teléfono antes de 
 - [ ] Generar el instalador Android (`.apk`) con `eas build --profile preview --platform android` y probarlo en un teléfono físico.
 
 **Criterio de término:** APK instalado en teléfono físico, funcionando sin necesidad de computadora conectada (salvo si se usa el servidor auxiliar para nuevas descargas de YouTube).
+
+---
+
+### Extra Final — Nivelación de volumen
+**Objetivo:** Que todos los sonidos del tablero suenen a un volumen equilibrado entre sí.
+
+- [ ] Analizar/normalizar el nivel de volumen de los audios importados (locales o web) para evitar que un botón suene demasiado fuerte o demasiado bajo respecto al resto.
+- [ ] Incluir opcionalmente un control de ganancia/volumen individual por botón en el apartado de edición.
 
 ---
 

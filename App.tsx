@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  NativeModules,
   Platform,
   Pressable,
   SafeAreaView,
@@ -32,6 +33,25 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [editorVisible, setEditorVisible] = useState<boolean>(false);
   const [editingItem, setEditingItem] = useState<SoundButtonItem | null>(null);
+
+  const detectedHostIp = useMemo(() => {
+    try {
+      const scriptURL: string | undefined =
+        NativeModules?.SourceCode?.scriptURL;
+      if (scriptURL) {
+        const match = scriptURL.match(/https?:\/\/([^/:]+)/);
+        if (match && match[1]) return match[1];
+      }
+      if (
+        typeof window !== 'undefined' &&
+        window.location &&
+        window.location.hostname
+      ) {
+        return window.location.hostname;
+      }
+    } catch {}
+    return 'localhost';
+  }, []);
 
   useEffect(() => {
     audioEngine.init();
@@ -314,6 +334,7 @@ export default function App() {
         visible={editorVisible}
         editingItem={editingItem}
         availablePresets={presets}
+        defaultServerIp={detectedHostIp}
         onSave={handleSaveButton}
         onDelete={handleDeleteButton}
         onClose={() => {

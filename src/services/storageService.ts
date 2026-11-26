@@ -4,7 +4,9 @@ import { SoundButtonItem } from '../types/sound';
 import { loadPresetSoundButtons } from '../utils/synthWav';
 
 const BUTTONS_WEB_KEY = '@buttonsong_buttons_v1';
+const SERVER_URL_WEB_KEY = '@buttonsong_server_url_v1';
 const BUTTONS_FILENAME = 'buttonsong_buttons_v1.json';
+const CONFIG_FILENAME = 'buttonsong_config_v1.json';
 const SOUNDS_DIR_NAME = 'buttonsong_sounds';
 
 async function readStoredButtonsJson(): Promise<string | null> {
@@ -139,6 +141,45 @@ export async function saveSoundButtons(buttons: SoundButtonItem[]): Promise<void
   await writeStoredButtonsJson(JSON.stringify(compact));
 }
 
+export async function downloadRemoteAudioToPermanentStorage(
+  remoteUrl: string,
+  prefix = 'web'
+): Promise<string> {
+  const cleanUrl = remoteUrl.trim();
+  if (!/^https?:\/\//i.test(cleanUrl)) {
+    throw new Error('La URL debe comenzar con http:// o https://');
+  }
+
+  if (Platform.OS === 'web') {
+    return cleanUrl;
+  }
+
+  const soundsDir = getOwnedSoundsDirectory();
+  if (!soundsDir) return cleanUrl;
+
+  const urlWithoutQuery = cleanUrl.split('?')[0].split('#')[0];
+  const extMatch = urlWithoutQuery.match(/\.(mp3|wav|m4a|ogg|aac|flac|opus)$/i);
+  const ext = extMatch ? extMatch[0].toLowerCase() : '.mp3';
+
+  const fileName = `${prefix}_${Date.now()}_${Math.random()
+    .toString(36)
+    .slice(2, 7)}${ext}`;
+  const destFile = new File(soundsDir, fileName);
+
+  const downloaded = await File.downloadFileAsync(cleanUrl, destFile, {
+    idempotent: true,
+  });
+
+  if (!downloaded.exists || (downloaded.size !== null && downloaded.size < 128)) {
+    try {
+      if (downloaded.exists) downloaded.delete();
+    } catch {}
+    throw new Error('El archivo descargado está vacío o no es un audio válido.');
+  }
+
+  return downloaded.uri;
+}
+
 export async function deleteLocalAudioIfOwned(uri: string): Promise<void> {
   if (!isOwnedSoundUri(uri)) return;
   try {
@@ -146,5 +187,41 @@ export async function deleteLocalAudioIfOwned(uri: string): Promise<void> {
     if (target.exists) {
       target.delete();
     }
+  } catch {}
+}
+
+export async function getSavedServerUrl(defaultIp = 'localhost'): Promise<string> {
+  try {
+    if (Platform.OS === 'web') {
+      const saved =
+        typeof localStorage !== 'undefined'
+          ? localStorage.getItem(SERVER_URL_WEB_KEY)
+          : null;
+      if (saved) return saved;
+    } else {
+      const file = new File(Paths.document, CONFIG_FILENAME);
+      if (file.exists) {
+        const saved = (await file.text()).trim();
+        if (saved) return saved;
+      }
+    }
+  } catch {}
+  return `http://${defaultIp}:3001`;
+}
+
+export async function saveServerUrl(url: string): Promise<void> {
+  const clean = url.trim().replace(/\/+$/, '');
+  try {
+    if (Platform.OS === 'web') {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(SERVER_URL_WEB_KEY, clean);
+      }
+      return;
+    }
+    const file = new File(Paths.document, CONFIG_FILENAME);
+    if (!file.exists) {
+      file.create({ intermediates: true, overwrite: true });
+    }
+    file.write(clean);
   } catch {}
 }

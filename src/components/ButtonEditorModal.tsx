@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Modal,
@@ -14,7 +15,13 @@ import {
 } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { audioEngine } from '../services/audioEngine';
-import { copyAudioFileToPermanentStorage } from '../services/storageService';
+import {
+  copyAudioFileToPermanentStorage,
+  deleteLocalAudioIfOwned,
+  downloadRemoteAudioToPermanentStorage,
+  getSavedServerUrl,
+  saveServerUrl,
+} from '../services/storageService';
 import {
   BUTTON_COLORS,
   BUTTON_EMOJIS,
@@ -28,15 +35,32 @@ interface ButtonEditorModalProps {
   visible: boolean;
   editingItem: SoundButtonItem | null;
   availablePresets: SoundButtonItem[];
+  defaultServerIp: string;
   onSave: (item: SoundButtonItem) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onClose: () => void;
+}
+
+function isDirectAudioUrl(url: string): boolean {
+  const cleanPath = url.trim().split('?')[0].split('#')[0].toLowerCase();
+  return /\.(mp3|wav|m4a|ogg|aac|flac|opus)$/.test(cleanPath);
+}
+
+function extractNameFromUrl(url: string): string {
+  try {
+    const cleanPath = url.trim().split('?')[0].split('#')[0];
+    const lastSeg = decodeURIComponent(cleanPath.split('/').pop() || '');
+    return lastSeg.replace(/\.[^/.]+$/, '').slice(0, 32) || 'Sonido Web';
+  } catch {
+    return 'Sonido Web';
+  }
 }
 
 export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
   visible,
   editingItem,
   availablePresets,
+  defaultServerIp,
   onSave,
   onDelete,
   onClose,
@@ -48,7 +72,7 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
   const [category, setCategory] = useState('custom');
   const [isFavorite, setIsFavorite] = useState(false);
 
-  const [sourceMode, setSourceMode] = useState<'file' | 'preset'>('file');
+  const [sourceMode, setSourceMode] = useState<'file' | 'web' | 'preset'>('file');
   const [sourceType, setSourceType] = useState<SoundSourceType>('file');
   const [audioUri, setAudioUri] = useState('');
   const [pickedFileName, setPickedFileName] = useState('');
@@ -56,11 +80,46 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
   const [endMs, setEndMs] = useState(0);
   const [totalDurationMs, setTotalDurationMs] = useState(0);
   const [selectedPresetId, setSelectedPresetId] = useState('');
+
+  // Estado para importación desde la Web / YouTube
+  const [webUrl, setWebUrl] = useState('');
+  const [webJobId, setWebJobId] = useState<string | null>(null);
+  const [loadingWeb, setLoadingWeb] = useState(false);
+  const [webError, setWebError] = useState<string | null>(null);
+  const [serverUrl, setServerUrl] = useState(`http://${defaultServerIp}:3001`);
+  const [serverOnline, setServerOnline] = useState<boolean | null>(null);
+  const [showServerConfig, setShowServerConfig] = useState(false);
+  const [tempOwnedUri, setTempOwnedUri] = useState<string | null>(null);
+
   const [saving, setSaving] = useState(false);
+
+  const checkServerHealth = async (urlToTest: string) => {
+    try {
+      const cleanUrl = urlToTest.trim().replace(/\/+$/, '');
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 2500);
+      const res = await fetch(`${cleanUrl}/api/health`, {
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      setServerOnline(res.ok);
+    } catch {
+      setServerOnline(false);
+    }
+  };
 
   useEffect(() => {
     if (!visible) return;
     audioEngine.stopAll();
+    setWebError(null);
+    setLoadingWeb(false);
+    setTempOwnedUri(null);
+    setWebJobId(null);
+
+    getSavedServerUrl(defaultServerIp).then((saved) => {
+      setServerUrl(saved);
+      checkServerHealth(saved);
+    });
 
     if (editingItem) {
       setName(editingItem.name);
@@ -72,14 +131,21 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
       setCategory(editingItem.category || 'custom');
       setIsFavorite(editingItem.isFavorite);
 
-      const isPreset = editingItem.sourceType === 'preset';
-      setSourceMode(isPreset ? 'preset' : 'file');
+      const mode =
+        editingItem.sourceType === 'preset'
+          ? 'preset'
+          : editingItem.sourceType === 'url' || editingItem.sourceType === 'youtube'
+          ? 'web'
+          : 'file';
+
+      setSourceMode(mode);
       setSourceType(editingItem.sourceType);
       setAudioUri(editingItem.uri);
+      setWebUrl(editingItem.sourceUrl || '');
       setPickedFileName(
-        isPreset
+        editingItem.sourceType === 'preset'
           ? ''
-          : decodeURIComponent(editingItem.uri.split('/').pop() || 'Audio local')
+          : decodeURIComponent(editingItem.uri.split('/').pop() || 'Audio guardado')
       );
       setStartMs(editingItem.startMs || 0);
       setEndMs(editingItem.endMs || editingItem.durationMs || 0);
@@ -99,15 +165,35 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
       setSourceMode('file');
       setSourceType('file');
       setAudioUri('');
+      setWebUrl('');
       setPickedFileName('');
       setStartMs(0);
       setEndMs(0);
       setTotalDurationMs(0);
       setSelectedPresetId('');
     }
-  }, [visible, editingItem, availablePresets]);
+  }, [visible, editingItem, availablePresets, defaultServerIp]);
+
+  const cleanupTempDownloadIfUnused = async (nextUri?: string) => {
+    if (tempOwnedUri && tempOwnedUri !== nextUri && tempOwnedUri !== editingItem?.uri) {
+      await deleteLocalAudioIfOwned(tempOwnedUri);
+      setTempOwnedUri(null);
+    }
+  };
+
+  const handleCancel = async () => {
+    await cleanupTempDownloadIfUnused();
+    onClose();
+  };
+
+  const handleSaveServerConfig = async () => {
+    await saveServerUrl(serverUrl);
+    await checkServerHealth(serverUrl);
+    setShowServerConfig(false);
+  };
 
   const handlePickLocalAudio = async () => {
+    setWebError(null);
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: ['audio/*', 'public.audio'],
@@ -119,8 +205,10 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
       }
 
       const asset = result.assets[0];
+      await cleanupTempDownloadIfUnused(asset.uri);
       setAudioUri(asset.uri);
       setSourceType('file');
+      setWebJobId(null);
       setPickedFileName(asset.name || 'Audio seleccionado');
       setSelectedPresetId('');
       setStartMs(0);
@@ -141,10 +229,98 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
     }
   };
 
-  const handleSelectPreset = (preset: SoundButtonItem) => {
+  const handleDownloadDirectUrl = async () => {
+    setWebError(null);
+    const clean = webUrl.trim();
+    if (!/^https?:\/\//i.test(clean)) {
+      setWebError('Ingresa un enlace válido que empiece con http:// o https://');
+      return;
+    }
+
+    setLoadingWeb(true);
+    try {
+      const localUri = await downloadRemoteAudioToPermanentStorage(clean, 'url');
+      await cleanupTempDownloadIfUnused(localUri);
+      if (Platform.OS !== 'web') {
+        setTempOwnedUri(localUri);
+      }
+
+      setAudioUri(localUri);
+      setSourceType('url');
+      setWebJobId(null);
+      setSelectedPresetId('');
+      setStartMs(0);
+      setEndMs(0);
+      setTotalDurationMs(0);
+
+      if (!name.trim()) {
+        setName(extractNameFromUrl(clean));
+      }
+    } catch (err: any) {
+      setWebError(
+        err?.message ||
+          'No se pudo descargar el audio desde ese enlace. Si es un video (como YouTube), usa "Extraer de YouTube / Web".'
+      );
+    } finally {
+      setLoadingWeb(false);
+    }
+  };
+
+  const handleExtractFromServer = async () => {
+    setWebError(null);
+    const clean = webUrl.trim();
+    if (!/^https?:\/\//i.test(clean)) {
+      setWebError('Ingresa un enlace válido de YouTube o web.');
+      return;
+    }
+
+    setLoadingWeb(true);
+    try {
+      const cleanBase = serverUrl.trim().replace(/\/+$/, '');
+      const res = await fetch(`${cleanBase}/api/extract`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: clean }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'No se pudo extraer el audio de esa URL.');
+      }
+
+      await cleanupTempDownloadIfUnused(data.audioUrl);
+      setWebJobId(data.id);
+      setAudioUri(data.audioUrl);
+      setSourceType('youtube');
+      setSelectedPresetId('');
+
+      const detectedMs = Number(data.durationMs || 10000);
+      setTotalDurationMs(detectedMs);
+      setStartMs(0);
+      setEndMs(Math.min(detectedMs, MAX_CLIP_DURATION_MS));
+      setServerOnline(true);
+
+      if (!name.trim() && data.title) {
+        setName(String(data.title).slice(0, 32));
+      }
+    } catch (err: any) {
+      setServerOnline(false);
+      setWebError(
+        err?.message ||
+          'No se pudo conectar con el servidor auxiliar. Ejecuta "npm run server" en tu PC y verifica la IP.'
+      );
+    } finally {
+      setLoadingWeb(false);
+    }
+  };
+
+  const handleSelectPreset = async (preset: SoundButtonItem) => {
+    setWebError(null);
+    await cleanupTempDownloadIfUnused(preset.uri);
     setSelectedPresetId(preset.id);
     setAudioUri(preset.uri);
     setSourceType('preset');
+    setWebJobId(null);
     setPickedFileName('');
     setStartMs(0);
     setEndMs(preset.durationMs);
@@ -187,11 +363,11 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
 
     if (!audioUri) {
       if (Platform.OS === 'web') {
-        window.alert('Selecciona un archivo de audio o un sonido preset.');
+        window.alert('Selecciona o importa un sonido primero.');
       } else {
         Alert.alert(
           'Falta el sonido',
-          'Elige un archivo de audio local o selecciona un sonido incluido.'
+          'Importa un audio local, descarga un enlace web o elige un sonido incluido.'
         );
       }
       return;
@@ -199,16 +375,59 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
 
     setSaving(true);
     try {
-      const finalUri =
-        sourceType === 'file'
-          ? await copyAudioFileToPermanentStorage(audioUri, pickedFileName)
-          : audioUri;
-
       const safeTotal = Math.max(300, totalDurationMs || endMs || 1000);
       const safeStart = Math.max(0, Math.min(startMs, safeTotal - 100));
       const rawEnd =
         endMs > safeStart ? Math.min(endMs, safeTotal) : safeTotal;
       const safeEnd = Math.min(rawEnd, safeStart + MAX_CLIP_DURATION_MS);
+      const clipDuration = Math.max(150, safeEnd - safeStart);
+
+      let finalUri = audioUri;
+      let finalStartMs = safeStart;
+      let finalEndMs = safeEnd;
+      let finalDurationMs = safeTotal;
+
+      if (sourceType === 'youtube' && webJobId) {
+        // Recortar en servidor con FFmpeg (si está disponible) y descargar al almacenamiento offline del teléfono
+        const cleanBase = serverUrl.trim().replace(/\/+$/, '');
+        let trimmedDownloaded = false;
+        try {
+          const trimRes = await fetch(`${cleanBase}/api/trim`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: webJobId,
+              startMs: safeStart,
+              endMs: safeEnd,
+            }),
+          });
+          if (trimRes.ok) {
+            const trimData = await trimRes.json();
+            finalUri = await downloadRemoteAudioToPermanentStorage(
+              trimData.audioUrl,
+              'yt'
+            );
+            finalStartMs = 0;
+            finalEndMs = clipDuration;
+            finalDurationMs = clipDuration;
+            trimmedDownloaded = true;
+          }
+        } catch {}
+
+        if (!trimmedDownloaded) {
+          finalUri = await downloadRemoteAudioToPermanentStorage(audioUri, 'yt');
+        }
+      } else if (sourceType === 'file') {
+        finalUri = await copyAudioFileToPermanentStorage(
+          audioUri,
+          pickedFileName
+        );
+      }
+
+      // Este archivo temporal ahora pertenece al botón guardado
+      if (tempOwnedUri === finalUri) {
+        setTempOwnedUri(null);
+      }
 
       const item: SoundButtonItem = {
         id:
@@ -219,15 +438,20 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
         color,
         category,
         uri: finalUri,
-        startMs: safeStart,
-        endMs: safeEnd,
-        durationMs: safeTotal,
+        startMs: finalStartMs,
+        endMs: finalEndMs,
+        durationMs: finalDurationMs,
         isFavorite,
         sourceType,
-        sourceUrl: editingItem?.sourceUrl,
+        sourceUrl:
+          sourceType === 'url' || sourceType === 'youtube'
+            ? webUrl.trim() || editingItem?.sourceUrl
+            : undefined,
         createdAt: editingItem?.createdAt || Date.now(),
       };
       await onSave(item);
+    } catch (err: any) {
+      setWebError(err?.message || 'No se pudo guardar el sonido en el dispositivo.');
     } finally {
       setSaving(false);
     }
@@ -255,12 +479,14 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
     );
   };
 
+  const looksLikeDirectAudio = isDirectAudioUrl(webUrl);
+
   return (
     <Modal
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={onClose}
+      onRequestClose={handleCancel}
     >
       <SafeAreaView style={styles.safeArea}>
         <KeyboardAvoidingView
@@ -269,7 +495,7 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
         >
           {/* Cabecera */}
           <View style={styles.header}>
-            <Pressable onPress={onClose} style={styles.headerSideBtn}>
+            <Pressable onPress={handleCancel} style={styles.headerSideBtn}>
               <Text style={styles.cancelText}>Cancelar</Text>
             </Pressable>
             <Text style={styles.headerTitle}>
@@ -277,8 +503,11 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
             </Text>
             <Pressable
               onPress={handleSavePress}
-              disabled={saving}
-              style={[styles.saveHeaderBtn, saving && styles.disabledBtn]}
+              disabled={saving || loadingWeb}
+              style={[
+                styles.saveHeaderBtn,
+                (saving || loadingWeb) && styles.disabledBtn,
+              ]}
             >
               <Text style={styles.saveHeaderText}>
                 {saving ? 'Guardando...' : 'Guardar'}
@@ -318,7 +547,10 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
             <Text style={styles.label}>Origen del sonido</Text>
             <View style={styles.modeTabs}>
               <Pressable
-                onPress={() => setSourceMode('file')}
+                onPress={() => {
+                  setSourceMode('file');
+                  setWebError(null);
+                }}
                 style={[
                   styles.modeTab,
                   sourceMode === 'file' && {
@@ -333,12 +565,38 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
                     sourceMode === 'file' && styles.modeTabTextActive,
                   ]}
                 >
-                  📁 Audio local
+                  📁 Local
                 </Text>
               </Pressable>
 
               <Pressable
-                onPress={() => setSourceMode('preset')}
+                onPress={() => {
+                  setSourceMode('web');
+                  setWebError(null);
+                }}
+                style={[
+                  styles.modeTab,
+                  sourceMode === 'web' && {
+                    borderColor: color,
+                    backgroundColor: `${color}26`,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.modeTabText,
+                    sourceMode === 'web' && styles.modeTabTextActive,
+                  ]}
+                >
+                  🌐 Web / YT
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  setSourceMode('preset');
+                  setWebError(null);
+                }}
                 style={[
                   styles.modeTab,
                   sourceMode === 'preset' && {
@@ -353,12 +611,12 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
                     sourceMode === 'preset' && styles.modeTabTextActive,
                   ]}
                 >
-                  🎹 Sonido incluido
+                  🎹 Preset
                 </Text>
               </Pressable>
             </View>
 
-            {sourceMode === 'file' ? (
+            {sourceMode === 'file' && (
               <View style={styles.pickerBox}>
                 <Pressable
                   onPress={handlePickLocalAudio}
@@ -377,7 +635,137 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
                   </View>
                 </Pressable>
               </View>
-            ) : (
+            )}
+
+            {sourceMode === 'web' && (
+              <View style={styles.webBox}>
+                <Text style={styles.webHint}>
+                  Pega un link directo de audio (.mp3, .wav) o un enlace de YouTube/video.
+                </Text>
+                <TextInput
+                  value={webUrl}
+                  onChangeText={setWebUrl}
+                  placeholder="https://... (.mp3 o enlace de YouTube)"
+                  placeholderTextColor="#64748B"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
+                  style={styles.input}
+                />
+
+                <View style={styles.webButtonsRow}>
+                  <Pressable
+                    onPress={handleDownloadDirectUrl}
+                    disabled={loadingWeb}
+                    style={[
+                      styles.webActionBtn,
+                      looksLikeDirectAudio && {
+                        backgroundColor: color,
+                        borderColor: color,
+                      },
+                      loadingWeb && styles.disabledBtn,
+                    ]}
+                  >
+                    <Text style={styles.webActionText}>
+                      🔗 Enlace directo
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={handleExtractFromServer}
+                    disabled={loadingWeb}
+                    style={[
+                      styles.webActionBtn,
+                      !looksLikeDirectAudio && {
+                        backgroundColor: color,
+                        borderColor: color,
+                      },
+                      loadingWeb && styles.disabledBtn,
+                    ]}
+                  >
+                    <Text style={styles.webActionText}>
+                      🎬 Extraer (YT / Web)
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {loadingWeb && (
+                  <View style={styles.loadingWebRow}>
+                    <ActivityIndicator color={color} size="small" />
+                    <Text style={styles.loadingWebText}>
+                      Descargando y procesando audio...
+                    </Text>
+                  </View>
+                )}
+
+                {webError && (
+                  <View style={styles.errorBox}>
+                    <Text style={styles.errorText}>⚠️ {webError}</Text>
+                  </View>
+                )}
+
+                {/* Estado y configuración del servidor extractor */}
+                <View style={styles.serverBar}>
+                  <View style={styles.serverStatusRow}>
+                    <View
+                      style={[
+                        styles.serverDot,
+                        {
+                          backgroundColor:
+                            serverOnline === true
+                              ? '#22C55E'
+                              : serverOnline === false
+                              ? '#EF4444'
+                              : '#EAB308',
+                        },
+                      ]}
+                    />
+                    <Text style={styles.serverStatusText}>
+                      {serverOnline === true
+                        ? 'Servidor extractor conectado'
+                        : serverOnline === false
+                        ? 'Servidor extractor apagado'
+                        : 'Verificando servidor...'}
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() => setShowServerConfig((prev) => !prev)}
+                  >
+                    <Text style={styles.serverConfigLink}>
+                      {showServerConfig ? 'Ocultar IP' : '⚙ Configurar IP'}
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {showServerConfig && (
+                  <View style={styles.serverConfigBox}>
+                    <Text style={styles.serverHelpText}>
+                      Para enlaces de YouTube, enciende el servidor en tu PC con{' '}
+                      <Text style={styles.codeInline}>npm run server</Text>.
+                    </Text>
+                    <View style={styles.serverInputRow}>
+                      <TextInput
+                        value={serverUrl}
+                        onChangeText={setServerUrl}
+                        placeholder="http://192.168.1.X:3001"
+                        placeholderTextColor="#64748B"
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        style={[styles.input, styles.flex]}
+                      />
+                      <Pressable
+                        onPress={handleSaveServerConfig}
+                        style={styles.serverSaveBtn}
+                      >
+                        <Text style={styles.serverSaveBtnText}>Probar</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                )}
+              </View>
+            )}
+
+            {sourceMode === 'preset' && (
               <View style={styles.presetList}>
                 {availablePresets.map((preset) => {
                   const selected =
@@ -643,7 +1031,7 @@ const styles = StyleSheet.create({
   modeTab: {
     flex: 1,
     paddingVertical: 11,
-    paddingHorizontal: 12,
+    paddingHorizontal: 8,
     borderRadius: 14,
     backgroundColor: '#1E293B',
     borderWidth: 1.5,
@@ -652,7 +1040,7 @@ const styles = StyleSheet.create({
   },
   modeTabText: {
     color: '#94A3B8',
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
   },
   modeTabTextActive: {
@@ -687,6 +1075,120 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
     fontSize: 12,
     marginTop: 2,
+  },
+  webBox: {
+    marginTop: 10,
+    backgroundColor: '#1E293B88',
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#334155',
+    gap: 10,
+  },
+  webHint: {
+    color: '#94A3B8',
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  webButtonsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  webActionBtn: {
+    flex: 1,
+    paddingVertical: 11,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: '#1E293B',
+    borderWidth: 1.5,
+    borderColor: '#475569',
+    alignItems: 'center',
+  },
+  webActionText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  loadingWebRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 4,
+  },
+  loadingWebText: {
+    color: '#CBD5E1',
+    fontSize: 12,
+  },
+  errorBox: {
+    backgroundColor: '#7F1D1D66',
+    borderWidth: 1,
+    borderColor: '#EF4444',
+    borderRadius: 10,
+    padding: 10,
+  },
+  errorText: {
+    color: '#FCA5A5',
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  serverBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 4,
+  },
+  serverStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  serverDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  serverStatusText: {
+    color: '#94A3B8',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  serverConfigLink: {
+    color: '#38BDF8',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  serverConfigBox: {
+    backgroundColor: '#0F172A',
+    borderRadius: 12,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#334155',
+    gap: 8,
+  },
+  serverHelpText: {
+    color: '#94A3B8',
+    fontSize: 11,
+    lineHeight: 16,
+  },
+  codeInline: {
+    color: '#38BDF8',
+    fontWeight: '700',
+  },
+  serverInputRow: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+  },
+  serverSaveBtn: {
+    backgroundColor: '#3B82F6',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  serverSaveBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
   },
   presetList: {
     marginTop: 10,
