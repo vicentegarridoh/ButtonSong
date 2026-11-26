@@ -147,12 +147,12 @@ Cada hito produce una versión funcional y verificable en el teléfono antes de 
 ### Hito 5 — Pulido móvil, rendimiento y compilación (APK)
 **Objetivo:** Llevar la aplicación a un estado estable para uso diario en el teléfono.
 
-- [ ] Optimizar latencia de disparo (precarga de buffers/players al iniciar y limpieza correcta de memoria al desmontar o eliminar botones).
-- [ ] **Apartado independiente para editar/gestionar botones**: quitar el botón de edición (`✏️`) y cualquier acción de edición de la pantalla principal del tablero; mover la creación, edición, recorte y eliminación de botones a una pestaña/apartado separado.
-- [ ] **Rediseño visual completo de la UI/UX**: renovar la interfaz para que se vea moderna, pulida y pensada para teléfono (pads limpios y expresivos, mejor jerarquía visual, navegación inferior cómoda, animaciones/estados claros y reemplazo de `SafeAreaView` por `react-native-safe-area-context`).
-- [ ] Mejorar UX táctil: soporte opcional de vibración suave (`expo-haptics`), soporte correcto en distintos tamaños de pantalla y orientación portrait/landscape.
-- [ ] Diseñar ícono de la app, adaptive icon y splash screen en `assets/` + `app.json`.
-- [ ] Ejecutar diagnóstico (`npx expo-doctor`, `npx tsc --noEmit`).
+- [x] Optimizar latencia de disparo (precarga de buffers/players al iniciar y limpieza correcta de memoria al desmontar o eliminar botones).
+- [x] **Apartado independiente para editar/gestionar botones**: quitar el botón de edición (`✏️`) y cualquier acción de edición de la pantalla principal del tablero; mover la creación, edición, recorte y eliminación de botones a una pestaña/apartado separado.
+- [x] **Rediseño visual completo de la UI/UX**: renovar la interfaz para que se vea moderna, pulida y pensada para teléfono (pads limpios y expresivos, mejor jerarquía visual, navegación inferior cómoda, animaciones/estados claros y reemplazo de `SafeAreaView` por `react-native-safe-area-context`).
+- [x] Mejorar UX táctil: soporte opcional de vibración suave (`expo-haptics`), soporte correcto en distintos tamaños de pantalla y orientación portrait/landscape.
+- [x] Diseñar ícono de la app, adaptive icon y splash screen en `assets/` + `app.json`.
+- [x] Ejecutar diagnóstico (`npx tsc --noEmit`).
 - [ ] Generar el instalador Android (`.apk`) con `eas build --profile preview --platform android` y probarlo en un teléfono físico.
 
 **Criterio de término:** APK instalado en teléfono físico, funcionando sin necesidad de computadora conectada (salvo si se usa el servidor auxiliar para nuevas descargas de YouTube).

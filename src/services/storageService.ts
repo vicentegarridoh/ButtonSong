@@ -5,8 +5,10 @@ import { loadPresetSoundButtons } from '../utils/synthWav';
 
 const BUTTONS_WEB_KEY = '@buttonsong_buttons_v1';
 const SERVER_URL_WEB_KEY = '@buttonsong_server_url_v1';
+const HAPTICS_WEB_KEY = '@buttonsong_haptics_v1';
 const BUTTONS_FILENAME = 'buttonsong_buttons_v1.json';
 const CONFIG_FILENAME = 'buttonsong_config_v1.json';
+const HAPTICS_FILENAME = 'buttonsong_haptics_v1.txt';
 const SOUNDS_DIR_NAME = 'buttonsong_sounds';
 
 async function readStoredButtonsJson(): Promise<string | null> {
@@ -87,9 +89,18 @@ export async function copyAudioFileToPermanentStorage(
       .slice(2, 7)}${ext}`;
 
     const destFile = new File(soundsDir, fileName);
-    const srcFile = new File(sourceUri);
-    await srcFile.copy(destFile);
-    return destFile.uri;
+    try {
+      const srcFile = new File(sourceUri);
+      await srcFile.copy(destFile);
+      return destFile.uri;
+    } catch {
+      // Fallback en Expo Go cuando la URI del selector queda fuera del scope de FileSystemFile.copy
+      const response = await fetch(sourceUri);
+      const buffer = await response.arrayBuffer();
+      destFile.create({ intermediates: true, overwrite: true });
+      destFile.write(new Uint8Array(buffer));
+      return destFile.uri;
+    }
   } catch (err) {
     console.warn('No se pudo copiar el audio al almacenamiento interno:', err);
     return sourceUri;
@@ -223,5 +234,40 @@ export async function saveServerUrl(url: string): Promise<void> {
       file.create({ intermediates: true, overwrite: true });
     }
     file.write(clean);
+  } catch {}
+}
+
+export async function getHapticsEnabled(): Promise<boolean> {
+  try {
+    if (Platform.OS === 'web') {
+      const saved =
+        typeof localStorage !== 'undefined'
+          ? localStorage.getItem(HAPTICS_WEB_KEY)
+          : null;
+      return saved === null ? true : saved === 'true';
+    }
+    const file = new File(Paths.document, HAPTICS_FILENAME);
+    if (!file.exists) return true;
+    const saved = (await file.text()).trim();
+    return saved !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export async function saveHapticsEnabled(enabled: boolean): Promise<void> {
+  const value = enabled ? 'true' : 'false';
+  try {
+    if (Platform.OS === 'web') {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(HAPTICS_WEB_KEY, value);
+      }
+      return;
+    }
+    const file = new File(Paths.document, HAPTICS_FILENAME);
+    if (!file.exists) {
+      file.create({ intermediates: true, overwrite: true });
+    }
+    file.write(value);
   } catch {}
 }

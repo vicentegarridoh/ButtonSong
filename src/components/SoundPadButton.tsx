@@ -7,22 +7,27 @@ interface SoundPadButtonProps {
   isPlaying: boolean;
   width: number;
   onPlay: (item: SoundButtonItem) => void;
-  onToggleFavorite: (id: string) => void;
-  onEdit: (item: SoundButtonItem) => void;
 }
 
 function formatDurationMs(ms: number): string {
   const sec = Math.max(0.1, ms / 1000);
+  if (sec >= 60) {
+    const m = Math.floor(sec / 60);
+    const s = Math.round(sec % 60);
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
+  }
   return `${sec.toFixed(1)}s`;
 }
 
+/**
+ * Pad táctil limpio para el tablero principal.
+ * Diseñado exclusivamente para disparar/reiniciar sonidos sin botones de edición ni ruido visual.
+ */
 export const SoundPadButton: React.FC<SoundPadButtonProps> = ({
   item,
   isPlaying,
   width,
   onPlay,
-  onToggleFavorite,
-  onEdit,
 }) => {
   const [pressed, setPressed] = useState(false);
 
@@ -34,91 +39,98 @@ export const SoundPadButton: React.FC<SoundPadButtonProps> = ({
 
   return (
     <View style={[styles.outerWrapper, { width }]}>
-      {/* Base 3D inferior estilo pad arcade */}
+      {/* Zócalo 3D inferior con brillo del color del pad */}
       <View
         style={[
           styles.shadowBase,
           {
             backgroundColor: item.color,
-            opacity: isPlaying ? 0.8 : 0.45,
+            opacity: isPlaying ? 0.9 : 0.42,
           },
         ]}
       />
 
-      {/* El Pressable mantiene su área táctil fija; la animación se aplica al View interior */}
       <Pressable
         onPressIn={() => setPressed(true)}
         onPressOut={() => setPressed(false)}
         onPress={() => onPlay(item)}
-        onLongPress={() => onEdit(item)}
-        delayLongPress={650}
         style={styles.pressableArea}
       >
         <View
           style={[
             styles.card,
             {
-              borderColor: isPlaying ? '#FFFFFF' : item.color,
-              backgroundColor: isPlaying ? `${item.color}42` : '#1E293B',
-              transform: [{ translateY: pressed ? 5 : 0 }],
+              borderColor: isPlaying ? '#FFFFFF' : `${item.color}CC`,
+              backgroundColor: isPlaying ? `${item.color}3D` : '#111827',
+              transform: [
+                { translateY: pressed ? 4 : 0 },
+                { scale: pressed ? 0.98 : 1 },
+              ],
             },
           ]}
         >
+          {/* Franja superior sutil */}
           <View style={styles.topRow}>
-            <Pressable
-              hitSlop={4}
-              onPress={(e) => {
-                e.stopPropagation();
-                onToggleFavorite(item.id);
-              }}
-              style={styles.iconBtn}
+            <View
+              style={[
+                styles.ledPill,
+                {
+                  backgroundColor: isPlaying ? '#22C55E26' : '#0B101B',
+                  borderColor: isPlaying ? '#4ADE80' : '#1F2937',
+                },
+              ]}
             >
-              <Text style={styles.iconText}>
-                {item.isFavorite ? '⭐' : '☆'}
-              </Text>
-            </Pressable>
+              <View
+                style={[
+                  styles.ledDot,
+                  {
+                    backgroundColor: isPlaying ? '#4ADE80' : item.color,
+                  },
+                ]}
+              />
+              {isPlaying && <Text style={styles.liveText}>LIVE</Text>}
+            </View>
 
-            <Text style={styles.durationText}>
-              {formatDurationMs(effectiveDurationMs)}
-            </Text>
-
-            <Pressable
-              hitSlop={4}
-              onPress={(e) => {
-                e.stopPropagation();
-                onEdit(item);
-              }}
-              style={styles.iconBtn}
-            >
-              <Text style={styles.iconText}>✏️</Text>
-            </Pressable>
+            <View style={styles.topRightBadges}>
+              {item.isFavorite && <Text style={styles.favBadge}>⭐</Text>}
+              <View style={styles.durationChip}>
+                <Text style={styles.durationText}>
+                  {formatDurationMs(effectiveDurationMs)}
+                </Text>
+              </View>
+            </View>
           </View>
 
+          {/* Centro: medallón del emoji y título */}
           <View style={styles.centerContent}>
-            <Text style={styles.emoji}>{item.emoji}</Text>
+            <View
+              style={[
+                styles.emojiMedallion,
+                {
+                  backgroundColor: isPlaying
+                    ? `${item.color}44`
+                    : `${item.color}20`,
+                  borderColor: `${item.color}55`,
+                },
+              ]}
+            >
+              <Text style={styles.emoji}>{item.emoji}</Text>
+            </View>
             <Text style={styles.name} numberOfLines={2}>
               {item.name}
             </Text>
           </View>
 
-          <View style={styles.bottomRow}>
-            <View
-              style={[
-                styles.statusDot,
-                {
-                  backgroundColor: isPlaying ? '#4ADE80' : `${item.color}99`,
-                },
-              ]}
-            />
-            <Text
-              style={[
-                styles.playingBadge,
-                { color: isPlaying ? '#FFFFFF' : '#94A3B8' },
-              ]}
-            >
-              {isPlaying ? 'SONANDO' : 'TOCAR'}
-            </Text>
-          </View>
+          {/* Línea inferior luminosa */}
+          <View
+            style={[
+              styles.bottomGlowBar,
+              {
+                backgroundColor: isPlaying ? '#FFFFFF' : item.color,
+                opacity: isPlaying ? 0.95 : 0.55,
+              },
+            ]}
+          />
         </View>
       </Pressable>
     </View>
@@ -127,16 +139,16 @@ export const SoundPadButton: React.FC<SoundPadButtonProps> = ({
 
 const styles = StyleSheet.create({
   outerWrapper: {
-    height: 152,
+    height: 158,
     position: 'relative',
   },
   shadowBase: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 6,
+    left: 2,
+    right: 2,
+    top: 7,
     bottom: 0,
-    borderRadius: 20,
+    borderRadius: 22,
   },
   pressableArea: {
     flex: 1,
@@ -144,61 +156,87 @@ const styles = StyleSheet.create({
   },
   card: {
     flex: 1,
-    borderRadius: 20,
-    borderWidth: 2,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
+    borderRadius: 22,
+    borderWidth: 1.8,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 10,
     justifyContent: 'space-between',
+    overflow: 'hidden',
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  iconBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 10,
-    backgroundColor: '#0F172A88',
+  ledPill: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
   },
-  iconText: {
-    fontSize: 13,
+  ledDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  liveText: {
+    color: '#4ADE80',
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 0.6,
+  },
+  topRightBadges: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  favBadge: {
+    fontSize: 11,
+  },
+  durationChip: {
+    backgroundColor: '#0B101B',
+    borderRadius: 8,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderWidth: 1,
+    borderColor: '#1F2937',
   },
   durationText: {
     color: '#CBD5E1',
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '700',
   },
   centerContent: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: 8,
+  },
+  emojiMedallion: {
+    width: 54,
+    height: 54,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   emoji: {
-    fontSize: 34,
+    fontSize: 30,
   },
   name: {
     color: '#F8FAFC',
     fontSize: 14,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  bottomRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-  },
-  statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  playingBadge: {
-    fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 0.7,
+    textAlign: 'center',
+    lineHeight: 18,
+  },
+  bottomGlowBar: {
+    height: 3,
+    width: '38%',
+    alignSelf: 'center',
+    borderRadius: 999,
   },
 });

@@ -1,11 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   NativeModules,
-  Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
-  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -13,26 +10,40 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { ButtonEditorModal } from './src/components/ButtonEditorModal';
 import { SoundPadButton } from './src/components/SoundPadButton';
+import { StudioManagerView } from './src/components/StudioManagerView';
 import { audioEngine } from './src/services/audioEngine';
 import {
   deleteLocalAudioIfOwned,
+  getHapticsEnabled,
   loadSoundButtons,
+  saveHapticsEnabled,
   saveSoundButtons,
 } from './src/services/storageService';
 import { DEFAULT_CATEGORIES, SoundButtonItem } from './src/types/sound';
+import { triggerPadHaptic } from './src/utils/haptics';
 import { loadPresetSoundButtons } from './src/utils/synthWav';
 
-export default function App() {
+type ActiveTab = 'board' | 'studio';
+
+function ButtonSongApp() {
   const { width: windowWidth } = useWindowDimensions();
+  const [activeTab, setActiveTab] = useState<ActiveTab>('board');
   const [buttons, setButtons] = useState<SoundButtonItem[]>([]);
   const [presets, setPresets] = useState<SoundButtonItem[]>([]);
   const [activeSoundIds, setActiveSoundIds] = useState<Set<string>>(new Set());
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(true);
+
   const [editorVisible, setEditorVisible] = useState<boolean>(false);
   const [editingItem, setEditingItem] = useState<SoundButtonItem | null>(null);
+  const [initialSourceMode, setInitialSourceMode] = useState<
+    'file' | 'web' | 'preset'
+  >('file');
 
   const detectedHostIp = useMemo(() => {
     try {
@@ -61,11 +72,15 @@ export default function App() {
 
     let mounted = true;
     (async () => {
-      const loadedButtons = await loadSoundButtons();
-      const loadedPresets = await loadPresetSoundButtons();
+      const [loadedButtons, loadedPresets, haptics] = await Promise.all([
+        loadSoundButtons(),
+        loadPresetSoundButtons(),
+        getHapticsEnabled(),
+      ]);
       if (!mounted) return;
       setButtons(loadedButtons);
       setPresets(loadedPresets);
+      setHapticsEnabled(haptics);
       audioEngine.preloadButtons(loadedButtons);
     })();
 
@@ -99,11 +114,21 @@ export default function App() {
   }, [buttons, selectedCategory, searchQuery]);
 
   const handlePlay = (item: SoundButtonItem) => {
+    triggerPadHaptic(hapticsEnabled);
     audioEngine.playButton(item);
   };
 
   const handleStopAll = () => {
     audioEngine.stopAll();
+  };
+
+  const handleToggleHaptics = async () => {
+    const next = !hapticsEnabled;
+    setHapticsEnabled(next);
+    if (next) {
+      triggerPadHaptic(true);
+    }
+    await saveHapticsEnabled(next);
   };
 
   const handleToggleFavorite = async (id: string) => {
@@ -114,8 +139,9 @@ export default function App() {
     await saveSoundButtons(updated);
   };
 
-  const handleOpenCreate = () => {
+  const handleOpenCreate = (mode: 'file' | 'web' | 'preset' = 'file') => {
     setEditingItem(null);
+    setInitialSourceMode(mode);
     setEditorVisible(true);
   };
 
@@ -185,22 +211,47 @@ export default function App() {
   const activeCount = activeSoundIds.size;
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
       <StatusBar style="light" />
 
-      {/* Cabecera */}
+      {/* Cabecera moderna */}
       <View style={styles.header}>
-        <View style={styles.titleBlock}>
-          <Text style={styles.title}>🎛️ ButtonSong</Text>
+        <View style={styles.brandBlock}>
+          <View style={styles.brandRow}>
+            <Text style={styles.title}>
+              {activeTab === 'board' ? '🎛️ ButtonSong' : '🛠️ Estudio'}
+            </Text>
+            {activeCount > 0 && (
+              <View style={styles.liveBadge}>
+                <View style={styles.liveBadgeDot} />
+                <Text style={styles.liveBadgeText}>{activeCount} activo</Text>
+              </View>
+            )}
+          </View>
           <Text style={styles.subtitle}>
-            Mantén pulsado o toca ✏️ para personalizar
+            {activeTab === 'board'
+              ? `${buttons.length} sonidos • Toca para disparar o reiniciar`
+              : 'Crea, recorta y administra tus botones'}
           </Text>
         </View>
 
         <View style={styles.headerActions}>
-          <Pressable onPress={handleOpenCreate} style={styles.addBtn}>
-            <Text style={styles.addBtnText}>+ Nuevo</Text>
-          </Pressable>
+          {activeTab === 'board' && (
+            <Pressable
+              onPress={() => {
+                if (searchOpen) {
+                  setSearchQuery('');
+                }
+                setSearchOpen((prev) => !prev);
+              }}
+              style={[
+                styles.iconHeaderBtn,
+                searchOpen && styles.iconHeaderBtnActive,
+              ]}
+            >
+              <Text style={styles.iconHeaderText}>🔍</Text>
+            </Pressable>
+          )}
 
           <Pressable
             onPress={handleStopAll}
@@ -215,126 +266,186 @@ export default function App() {
                 activeCount > 0 && styles.stopAllTextActive,
               ]}
             >
-              ⏹{activeCount > 0 ? ` (${activeCount})` : ''}
+              ⏹ Detener
             </Text>
           </Pressable>
         </View>
       </View>
 
-      {/* Buscador */}
-      <View style={styles.searchContainer}>
-        <TextInput
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          placeholder="🔍 Buscar sonido por nombre o emoji..."
-          placeholderTextColor="#64748B"
-          style={styles.searchInput}
-        />
-        {searchQuery.length > 0 && (
-          <Pressable
-            onPress={() => setSearchQuery('')}
-            style={styles.clearSearchBtn}
-          >
-            <Text style={styles.clearSearchText}>✕</Text>
-          </Pressable>
-        )}
-      </View>
-
-      {/* Categorías */}
-      <View style={styles.categoriesWrapper}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoriesScroll}
-        >
-          {DEFAULT_CATEGORIES.map((cat) => {
-            const active = selectedCategory === cat.id;
-            return (
-              <Pressable
-                key={cat.id}
-                onPress={() => setSelectedCategory(cat.id)}
-                style={[
-                  styles.categoryPill,
-                  active && styles.categoryPillActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.categoryText,
-                    active && styles.categoryTextActive,
-                  ]}
-                >
-                  {cat.icon} {cat.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      {/* Grilla de botones */}
-      <ScrollView
-        contentContainerStyle={[
-          styles.gridContainer,
-          { paddingHorizontal: horizontalPadding, gap },
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
-        {filteredButtons.length === 0 ? (
-          <View style={styles.emptyBox}>
-            <Text style={styles.emptyEmoji}>🔇</Text>
-            <Text style={styles.emptyTitle}>No hay botones aquí</Text>
-            <Text style={styles.emptySubtitle}>
-              {searchQuery || selectedCategory !== 'all'
-                ? 'Prueba limpiar los filtros o buscar otro término.'
-                : 'Crea un botón nuevo o restaura los sonidos iniciales.'}
-            </Text>
-            <View style={styles.emptyActions}>
-              {(searchQuery || selectedCategory !== 'all') && (
+      {/* Contenido según la pestaña activa */}
+      {activeTab === 'board' ? (
+        <View style={styles.flex}>
+          {/* Buscador colapsable */}
+          {searchOpen && (
+            <View style={styles.searchContainer}>
+              <TextInput
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder="Buscar sonido por nombre o emoji..."
+                placeholderTextColor="#64748B"
+                autoFocus
+                style={styles.searchInput}
+              />
+              {searchQuery.length > 0 && (
                 <Pressable
-                  onPress={() => {
-                    setSearchQuery('');
-                    setSelectedCategory('all');
-                  }}
-                  style={styles.secondaryActionBtn}
+                  onPress={() => setSearchQuery('')}
+                  style={styles.clearSearchBtn}
                 >
-                  <Text style={styles.secondaryActionText}>Ver todos</Text>
-                </Pressable>
-              )}
-              {buttons.length === 0 && (
-                <Pressable
-                  onPress={handleRestorePresets}
-                  style={styles.primaryActionBtn}
-                >
-                  <Text style={styles.primaryActionText}>
-                    Restaurar presets
-                  </Text>
+                  <Text style={styles.clearSearchText}>✕</Text>
                 </Pressable>
               )}
             </View>
+          )}
+
+          {/* Categorías */}
+          <View style={styles.categoriesWrapper}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.categoriesScroll}
+            >
+              {DEFAULT_CATEGORIES.map((cat) => {
+                const active = selectedCategory === cat.id;
+                return (
+                  <Pressable
+                    key={cat.id}
+                    onPress={() => setSelectedCategory(cat.id)}
+                    style={[
+                      styles.categoryPill,
+                      active && styles.categoryPillActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.categoryText,
+                        active && styles.categoryTextActive,
+                      ]}
+                    >
+                      {cat.icon} {cat.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
           </View>
-        ) : (
-          <View style={[styles.grid, { gap }]}>
-            {filteredButtons.map((item) => (
-              <SoundPadButton
-                key={item.id}
-                item={item}
-                width={cardWidth}
-                isPlaying={activeSoundIds.has(item.id)}
-                onPlay={handlePlay}
-                onToggleFavorite={handleToggleFavorite}
-                onEdit={handleOpenEdit}
-              />
-            ))}
-          </View>
-        )}
-      </ScrollView>
+
+          {/* Grilla pura de reproducción (sin edición en pantalla inicial) */}
+          <ScrollView
+            contentContainerStyle={[
+              styles.gridContainer,
+              { paddingHorizontal: horizontalPadding, gap },
+            ]}
+            showsVerticalScrollIndicator={false}
+          >
+            {filteredButtons.length === 0 ? (
+              <View style={styles.emptyBox}>
+                <Text style={styles.emptyEmoji}>🔇</Text>
+                <Text style={styles.emptyTitle}>No hay sonidos aquí</Text>
+                <Text style={styles.emptySubtitle}>
+                  {searchQuery || selectedCategory !== 'all'
+                    ? 'Prueba limpiar los filtros o cambiar de categoría.'
+                    : 'Ve al apartado Estudio abajo para crear o restaurar tus botones.'}
+                </Text>
+                <View style={styles.emptyActions}>
+                  {(searchQuery || selectedCategory !== 'all') && (
+                    <Pressable
+                      onPress={() => {
+                        setSearchQuery('');
+                        setSelectedCategory('all');
+                      }}
+                      style={styles.secondaryActionBtn}
+                    >
+                      <Text style={styles.secondaryActionText}>Ver todos</Text>
+                    </Pressable>
+                  )}
+                  {buttons.length === 0 && (
+                    <Pressable
+                      onPress={() => setActiveTab('studio')}
+                      style={styles.primaryActionBtn}
+                    >
+                      <Text style={styles.primaryActionText}>Ir a Estudio</Text>
+                    </Pressable>
+                  )}
+                </View>
+              </View>
+            ) : (
+              <View style={[styles.grid, { gap }]}>
+                {filteredButtons.map((item) => (
+                  <SoundPadButton
+                    key={item.id}
+                    item={item}
+                    width={cardWidth}
+                    isPlaying={activeSoundIds.has(item.id)}
+                    onPlay={handlePlay}
+                  />
+                ))}
+              </View>
+            )}
+          </ScrollView>
+        </View>
+      ) : (
+        <View style={styles.flex}>
+          <StudioManagerView
+            buttons={buttons}
+            presetsCount={presets.length}
+            activeSoundIds={activeSoundIds}
+            hapticsEnabled={hapticsEnabled}
+            onToggleHaptics={handleToggleHaptics}
+            onCreateNew={handleOpenCreate}
+            onEditItem={handleOpenEdit}
+            onPlayItem={handlePlay}
+            onToggleFavorite={handleToggleFavorite}
+            onDeleteItem={handleDeleteButton}
+            onRestorePresets={handleRestorePresets}
+          />
+        </View>
+      )}
+
+      {/* Barra de navegación inferior */}
+      <View style={styles.bottomBar}>
+        <Pressable
+          onPress={() => setActiveTab('board')}
+          style={[
+            styles.bottomTab,
+            activeTab === 'board' && styles.bottomTabActive,
+          ]}
+        >
+          <Text style={styles.bottomTabIcon}>🎛️</Text>
+          <Text
+            style={[
+              styles.bottomTabLabel,
+              activeTab === 'board' && styles.bottomTabLabelActive,
+            ]}
+          >
+            Tablero
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={() => setActiveTab('studio')}
+          style={[
+            styles.bottomTab,
+            activeTab === 'studio' && styles.bottomTabActive,
+          ]}
+        >
+          <Text style={styles.bottomTabIcon}>🛠️</Text>
+          <Text
+            style={[
+              styles.bottomTabLabel,
+              activeTab === 'studio' && styles.bottomTabLabelActive,
+            ]}
+          >
+            Estudio ({buttons.length})
+          </Text>
+        </Pressable>
+      </View>
 
       <ButtonEditorModal
         visible={editorVisible}
         editingItem={editingItem}
         availablePresets={presets}
         defaultServerIp={detectedHostIp}
+        initialSourceMode={initialSourceMode}
         onSave={handleSaveButton}
         onDelete={handleDeleteButton}
         onClose={() => {
@@ -346,34 +457,72 @@ export default function App() {
   );
 }
 
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <ButtonSongApp />
+    </SafeAreaProvider>
+  );
+}
+
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0F172A',
-    paddingTop: Platform.OS === 'android' ? RNStatusBar.currentHeight ?? 0 : 0,
+    backgroundColor: '#080C14',
+  },
+  flex: {
+    flex: 1,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingTop: 10,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#161F30',
     gap: 10,
   },
-  titleBlock: {
+  brandBlock: {
     flex: 1,
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   title: {
     color: '#F8FAFC',
     fontSize: 22,
+    fontWeight: '900',
+    letterSpacing: -0.3,
+  },
+  liveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#22C55E22',
+    borderWidth: 1,
+    borderColor: '#4ADE8066',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  liveBadgeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#4ADE80',
+  },
+  liveBadgeText: {
+    color: '#86EFAC',
+    fontSize: 10,
     fontWeight: '800',
   },
   subtitle: {
     color: '#94A3B8',
-    fontSize: 11,
+    fontSize: 11.5,
     marginTop: 2,
   },
   headerActions: {
@@ -381,24 +530,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  addBtn: {
-    backgroundColor: '#3B82F6',
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+  iconHeaderBtn: {
+    width: 38,
+    height: 38,
     borderRadius: 12,
+    backgroundColor: '#111827',
+    borderWidth: 1,
+    borderColor: '#1F2937',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  addBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '800',
+  iconHeaderBtnActive: {
+    borderColor: '#3B82F6',
+    backgroundColor: '#3B82F626',
+  },
+  iconHeaderText: {
+    fontSize: 16,
   },
   stopAllBtn: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 13,
     paddingVertical: 9,
     borderRadius: 12,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#111827',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#1F2937',
   },
   stopAllBtnActive: {
     backgroundColor: '#EF4444',
@@ -406,21 +561,21 @@ const styles = StyleSheet.create({
   },
   stopAllText: {
     color: '#94A3B8',
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 12.5,
+    fontWeight: '800',
   },
   stopAllTextActive: {
     color: '#FFFFFF',
   },
   searchContainer: {
     paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingTop: 10,
     position: 'relative',
   },
   searchInput: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#111827',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#1F2937',
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -431,7 +586,7 @@ const styles = StyleSheet.create({
   clearSearchBtn: {
     position: 'absolute',
     right: 26,
-    top: 20,
+    top: 19,
     width: 24,
     height: 24,
     borderRadius: 12,
@@ -452,29 +607,29 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   categoryPill: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 13,
     paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#111827',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#1F2937',
   },
   categoryPillActive: {
-    backgroundColor: '#3B82F62E',
+    backgroundColor: '#3B82F62A',
     borderColor: '#3B82F6',
   },
   categoryText: {
     color: '#94A3B8',
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '600',
   },
   categoryTextActive: {
     color: '#F8FAFC',
-    fontWeight: '700',
+    fontWeight: '800',
   },
   gridContainer: {
-    paddingTop: 6,
-    paddingBottom: 32,
+    paddingTop: 4,
+    paddingBottom: 24,
     flexGrow: 1,
   },
   grid: {
@@ -485,7 +640,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 48,
+    paddingVertical: 52,
     paddingHorizontal: 24,
   },
   emptyEmoji: {
@@ -510,7 +665,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   secondaryActionBtn: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#111827',
     borderWidth: 1,
     borderColor: '#334155',
     paddingHorizontal: 16,
@@ -530,5 +685,41 @@ const styles = StyleSheet.create({
   primaryActionText: {
     color: '#FFFFFF',
     fontWeight: '700',
+  },
+  bottomBar: {
+    flexDirection: 'row',
+    backgroundColor: '#0D131F',
+    borderTopWidth: 1,
+    borderTopColor: '#1E293B',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    gap: 10,
+  },
+  bottomTab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 10,
+    borderRadius: 14,
+    backgroundColor: 'transparent',
+  },
+  bottomTabActive: {
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  bottomTabIcon: {
+    fontSize: 16,
+  },
+  bottomTabLabel: {
+    color: '#94A3B8',
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  bottomTabLabelActive: {
+    color: '#F8FAFC',
+    fontWeight: '800',
   },
 });

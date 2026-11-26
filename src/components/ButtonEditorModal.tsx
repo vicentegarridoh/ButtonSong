@@ -6,13 +6,13 @@ import {
   Modal,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
 import { audioEngine } from '../services/audioEngine';
 import {
@@ -36,6 +36,7 @@ interface ButtonEditorModalProps {
   editingItem: SoundButtonItem | null;
   availablePresets: SoundButtonItem[];
   defaultServerIp: string;
+  initialSourceMode?: 'file' | 'web' | 'preset';
   onSave: (item: SoundButtonItem) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onClose: () => void;
@@ -61,6 +62,7 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
   editingItem,
   availablePresets,
   defaultServerIp,
+  initialSourceMode = 'file',
   onSave,
   onDelete,
   onClose,
@@ -162,8 +164,8 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
       setColor(BUTTON_COLORS[0]);
       setCategory('custom');
       setIsFavorite(false);
-      setSourceMode('file');
-      setSourceType('file');
+      setSourceMode(initialSourceMode);
+      setSourceType(initialSourceMode === 'preset' ? 'preset' : 'file');
       setAudioUri('');
       setWebUrl('');
       setPickedFileName('');
@@ -172,7 +174,7 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
       setTotalDurationMs(0);
       setSelectedPresetId('');
     }
-  }, [visible, editingItem, availablePresets, defaultServerIp]);
+  }, [visible, editingItem, availablePresets, defaultServerIp, initialSourceMode]);
 
   const cleanupTempDownloadIfUnused = async (nextUri?: string) => {
     if (tempOwnedUri && tempOwnedUri !== nextUri && tempOwnedUri !== editingItem?.uri) {
