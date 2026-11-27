@@ -159,6 +159,17 @@ Cada hito produce una versión funcional y verificable en el teléfono antes de 
 
 ---
 
+### Hito 6 — Exportar e importar paquetes de botones
+**Objetivo:** Poder compartir uno o varios botones con amigos en un solo archivo `.bsong.json` (incluyendo audio, color, emoji, recorte y categoría).
+
+- [x] **Hito 6.1 — Exportación y compartición (`packService` + `PackShareModal`)**:
+  - Empaquetar los botones elegidos (1 botón, favoritos, creados o todos) junto con sus categorías y audio embebido en formato `buttonsong-pack-v1` (`.bsong.json`).
+  - Compartir el archivo directamente mediante el menú nativo (`expo-sharing`) hacia WhatsApp, Telegram, Drive o archivos locales.
+- [x] **Hito 6.2 — Importación en un toque**:
+  - Seleccionar archivos `.bsong.json` con `expo-document-picker`, validar formato, recrear audios en `Paths.document/buttonsong_sounds/`, crear categorías faltantes sin duplicados y precargar los botones en el tablero.
+
+---
+
 ### Extra Final — Nivelación de volumen
 **Objetivo:** Que todos los sonidos del tablero suenen a un volumen equilibrado entre sí.
 

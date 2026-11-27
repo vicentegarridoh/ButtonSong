@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Platform,
   Pressable,
@@ -35,6 +36,9 @@ interface StudioManagerViewProps {
     icon: string
   ) => Promise<SoundCategory | null>;
   onDeleteCategory: (id: string) => Promise<void>;
+  onOpenExport: () => void;
+  onImportPack: () => Promise<void>;
+  importingPack: boolean;
 }
 
 const CATEGORY_QUICK_ICONS = ['🏷️', '🎙️', '🔥', '🎶', '👾', '🎬', '📢', '🤣'];
@@ -61,6 +65,9 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
   onRestorePresets,
   onCreateCategory,
   onDeleteCategory,
+  onOpenExport,
+  onImportPack,
+  importingPack,
 }) => {
   const [query, setQuery] = useState('');
   const [showCatForm, setShowCatForm] = useState(false);
@@ -216,6 +223,30 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
             <Text style={styles.restoreText}>🔄 Restaurar presets</Text>
           </Pressable>
         )}
+      </View>
+
+      {/* Compartir e importar paquetes */}
+      <View style={styles.shareCard}>
+        <Text style={styles.catTitle}>📦 Compartir paquetes</Text>
+        <Text style={styles.catSubtitle}>
+          Exporta botones con su audio en un archivo .bsong.json o importa paquetes de amigos
+        </Text>
+        <View style={styles.shareBtnRow}>
+          <Pressable onPress={onOpenExport} style={styles.exportCardBtn}>
+            <Text style={styles.shareBtnText}>📤 Exportar</Text>
+          </Pressable>
+          <Pressable
+            onPress={onImportPack}
+            disabled={importingPack}
+            style={[styles.importCardBtn, importingPack && styles.disabledBtn]}
+          >
+            {importingPack ? (
+              <ActivityIndicator color="#FFFFFF" size="small" />
+            ) : (
+              <Text style={styles.shareBtnText}>📥 Importar</Text>
+            )}
+          </Pressable>
+        </View>
       </View>
 
       {/* Sección de categorías personalizadas */}
@@ -803,5 +834,46 @@ const styles = StyleSheet.create({
   deleteAction: {
     backgroundColor: '#EF44441A',
     borderColor: '#EF444455',
+  },
+  shareCard: {
+    backgroundColor: '#111827',
+    borderRadius: 18,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#1F2937',
+    gap: 8,
+  },
+  shareBtnRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 4,
+  },
+  exportCardBtn: {
+    flex: 1,
+    backgroundColor: '#3B82F626',
+    borderWidth: 1.5,
+    borderColor: '#3B82F688',
+    borderRadius: 12,
+    paddingVertical: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  importCardBtn: {
+    flex: 1,
+    backgroundColor: '#22C55E22',
+    borderWidth: 1.5,
+    borderColor: '#22C55E77',
+    borderRadius: 12,
+    paddingVertical: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shareBtnText: {
+    color: '#F8FAFC',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  disabledBtn: {
+    opacity: 0.6,
   },
 });

@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
   NativeModules,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,9 +14,11 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { ButtonEditorModal } from './src/components/ButtonEditorModal';
+import { PackShareModal } from './src/components/PackShareModal';
 import { SoundPadButton } from './src/components/SoundPadButton';
 import { StudioManagerView } from './src/components/StudioManagerView';
 import { audioEngine } from './src/services/audioEngine';
+import { pickAndImportButtonsPack } from './src/services/packService';
 import {
   deleteLocalAudioIfOwned,
   getHapticsEnabled,
@@ -48,6 +52,8 @@ function ButtonSongApp() {
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(true);
 
   const [editorVisible, setEditorVisible] = useState<boolean>(false);
+  const [exportModalVisible, setExportModalVisible] = useState<boolean>(false);
+  const [importingPack, setImportingPack] = useState<boolean>(false);
   const [editingItem, setEditingItem] = useState<SoundButtonItem | null>(null);
   const [initialSourceMode, setInitialSourceMode] = useState<
     'file' | 'web' | 'preset'
@@ -268,6 +274,45 @@ function ButtonSongApp() {
     }
   };
 
+  const handleImportPack = async () => {
+    setImportingPack(true);
+    try {
+      const result = await pickAndImportButtonsPack(customCategories, presets);
+      if (result.canceled) return;
+
+      if (result.newCategories.length > 0) {
+        const updatedCats = [...customCategories, ...result.newCategories];
+        setCustomCategories(updatedCats);
+        await saveCustomCategories(updatedCats);
+      }
+
+      const updatedButtons = [...result.importedButtons, ...buttons];
+      setButtons(updatedButtons);
+      await saveSoundButtons(updatedButtons);
+      audioEngine.preloadButtons(result.importedButtons);
+
+      const catSummary =
+        result.newCategories.length > 0
+          ? ` y ${result.newCategories.length} categoría(s)`
+          : '';
+      const msg = `Se importaron ${result.importedButtons.length} botón(es)${catSummary} desde "${result.packName}".`;
+      if (Platform.OS === 'web') {
+        window.alert(msg);
+      } else {
+        Alert.alert('¡Paquete importado!', msg);
+      }
+    } catch (err: any) {
+      const msg = err?.message || 'No se pudo importar el paquete.';
+      if (Platform.OS === 'web') {
+        window.alert(msg);
+      } else {
+        Alert.alert('Error al importar', msg);
+      }
+    } finally {
+      setImportingPack(false);
+    }
+  };
+
   const horizontalPadding = 12;
   const gap = 10;
   const columns = 3;
@@ -466,6 +511,9 @@ function ButtonSongApp() {
             onRestorePresets={handleRestorePresets}
             onCreateCategory={handleCreateCategory}
             onDeleteCategory={handleDeleteCategory}
+            onOpenExport={() => setExportModalVisible(true)}
+            onImportPack={handleImportPack}
+            importingPack={importingPack}
           />
         </View>
       )}
@@ -523,6 +571,13 @@ function ButtonSongApp() {
           setEditorVisible(false);
           setEditingItem(null);
         }}
+      />
+
+      <PackShareModal
+        visible={exportModalVisible}
+        buttons={buttons}
+        customCategories={customCategories}
+        onClose={() => setExportModalVisible(false)}
       />
     </SafeAreaView>
   );
