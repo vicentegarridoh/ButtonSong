@@ -13,12 +13,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { exportButtonsPack } from '../services/packService';
+import { AppTheme } from '../theme/themes';
 import { SoundButtonItem, SoundCategory } from '../types/sound';
 
 interface PackShareModalProps {
   visible: boolean;
   buttons: SoundButtonItem[];
   customCategories: SoundCategory[];
+  theme: AppTheme;
   onClose: () => void;
 }
 
@@ -26,8 +28,10 @@ export const PackShareModal: React.FC<PackShareModalProps> = ({
   visible,
   buttons,
   customCategories,
+  theme,
   onClose,
 }) => {
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [packName, setPackName] = useState('mi_pack_buttonsong');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [exporting, setExporting] = useState(false);
@@ -35,7 +39,6 @@ export const PackShareModal: React.FC<PackShareModalProps> = ({
   useEffect(() => {
     if (!visible) return;
     setPackName('mi_pack_buttonsong');
-    // Por defecto preseleccionar los creados por el usuario (o todos si solo hay presets)
     const userCreated = buttons.filter((b) => !b.id.startsWith('preset_'));
     const initialList = userCreated.length > 0 ? userCreated : buttons;
     setSelectedIds(new Set(initialList.map((b) => b.id)));
@@ -134,7 +137,7 @@ export const PackShareModal: React.FC<PackShareModalProps> = ({
             value={packName}
             onChangeText={setPackName}
             placeholder="mi_pack_buttonsong"
-            placeholderTextColor="#64748B"
+            placeholderTextColor={theme.colors.textMuted}
             maxLength={32}
             style={styles.input}
           />
@@ -233,142 +236,145 @@ export const PackShareModal: React.FC<PackShareModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#080C14',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
-  },
-  sideBtn: {
-    minWidth: 70,
-  },
-  cancelText: {
-    color: '#94A3B8',
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  title: {
-    color: '#F8FAFC',
-    fontSize: 17,
-    fontWeight: '800',
-  },
-  content: {
-    padding: 16,
-    paddingBottom: 28,
-  },
-  subtitle: {
-    color: '#94A3B8',
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  codeText: {
-    color: '#38BDF8',
-    fontWeight: '700',
-  },
-  label: {
-    color: '#CBD5E1',
-    fontSize: 13,
-    fontWeight: '700',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  input: {
-    backgroundColor: '#111827',
-    borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    color: '#F8FAFC',
-    fontSize: 14,
-  },
-  quickRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  quickChip: {
-    backgroundColor: '#111827',
-    borderWidth: 1,
-    borderColor: '#334155',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-  },
-  quickChipText: {
-    color: '#E2E8F0',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  list: {
-    gap: 8,
-  },
-  itemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#111827',
-    borderWidth: 1,
-    borderColor: '#1F2937',
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 10,
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 7,
-    borderWidth: 1.5,
-    borderColor: '#475569',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '900',
-  },
-  itemEmoji: {
-    fontSize: 20,
-  },
-  itemName: {
-    flex: 1,
-    color: '#F8FAFC',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  itemSource: {
-    color: '#64748B',
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  footer: {
-    padding: 16,
-    borderTopWidth: 1,
-    borderTopColor: '#1E293B',
-    backgroundColor: '#0D131F',
-  },
-  exportBtn: {
-    backgroundColor: '#3B82F6',
-    borderRadius: 14,
-    paddingVertical: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  disabledBtn: {
-    opacity: 0.55,
-  },
-  exportBtnText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '800',
-  },
-});
+function createStyles(theme: AppTheme) {
+  const { colors } = theme;
+  return StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    sideBtn: {
+      minWidth: 70,
+    },
+    cancelText: {
+      color: colors.textSecondary,
+      fontSize: 15,
+      fontWeight: '600',
+    },
+    title: {
+      color: colors.text,
+      fontSize: 17,
+      fontWeight: '800',
+    },
+    content: {
+      padding: 16,
+      paddingBottom: 28,
+    },
+    subtitle: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      lineHeight: 19,
+    },
+    codeText: {
+      color: colors.accent,
+      fontWeight: '700',
+    },
+    label: {
+      color: colors.text,
+      fontSize: 13,
+      fontWeight: '700',
+      marginTop: 16,
+      marginBottom: 8,
+    },
+    input: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+      color: colors.text,
+      fontSize: 14,
+    },
+    quickRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    quickChip: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 999,
+    },
+    quickChipText: {
+      color: colors.text,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    list: {
+      gap: 8,
+    },
+    itemRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      gap: 10,
+    },
+    checkbox: {
+      width: 22,
+      height: 22,
+      borderRadius: 7,
+      borderWidth: 1.5,
+      borderColor: colors.borderStrong,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkText: {
+      color: '#FFFFFF',
+      fontSize: 12,
+      fontWeight: '900',
+    },
+    itemEmoji: {
+      fontSize: 20,
+    },
+    itemName: {
+      flex: 1,
+      color: colors.text,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    itemSource: {
+      color: colors.textMuted,
+      fontSize: 10,
+      fontWeight: '800',
+    },
+    footer: {
+      padding: 16,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      backgroundColor: colors.bottomBar,
+    },
+    exportBtn: {
+      backgroundColor: colors.accent,
+      borderRadius: 14,
+      paddingVertical: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    disabledBtn: {
+      opacity: 0.55,
+    },
+    exportBtnText: {
+      color: '#FFFFFF',
+      fontSize: 15,
+      fontWeight: '800',
+    },
+  });
+}

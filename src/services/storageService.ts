@@ -1,5 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
+import { AppThemeId, THEMES } from '../theme/themes';
 import { SoundButtonItem, SoundCategory } from '../types/sound';
 import { loadPresetSoundButtons } from '../utils/synthWav';
 
@@ -7,10 +8,12 @@ const BUTTONS_WEB_KEY = '@buttonsong_buttons_v1';
 const CATEGORIES_WEB_KEY = '@buttonsong_categories_v1';
 const SERVER_URL_WEB_KEY = '@buttonsong_server_url_v1';
 const HAPTICS_WEB_KEY = '@buttonsong_haptics_v1';
+const THEME_WEB_KEY = '@buttonsong_theme_v1';
 const BUTTONS_FILENAME = 'buttonsong_buttons_v1.json';
 const CATEGORIES_FILENAME = 'buttonsong_categories_v1.json';
 const CONFIG_FILENAME = 'buttonsong_config_v1.json';
 const HAPTICS_FILENAME = 'buttonsong_haptics_v1.txt';
+const THEME_FILENAME = 'buttonsong_theme_v1.txt';
 const SOUNDS_DIR_NAME = 'buttonsong_sounds';
 
 async function readStoredButtonsJson(): Promise<string | null> {
@@ -312,5 +315,42 @@ export async function saveCustomCategories(
       file.create({ intermediates: true, overwrite: true });
     }
     file.write(content);
+  } catch {}
+}
+
+export async function getSavedTheme(): Promise<AppThemeId> {
+  try {
+    let saved: string | null = null;
+    if (Platform.OS === 'web') {
+      saved =
+        typeof localStorage !== 'undefined'
+          ? localStorage.getItem(THEME_WEB_KEY)
+          : null;
+    } else {
+      const file = new File(Paths.document, THEME_FILENAME);
+      if (file.exists) {
+        saved = (await file.text()).trim();
+      }
+    }
+    if (saved && saved in THEMES) {
+      return saved as AppThemeId;
+    }
+  } catch {}
+  return 'pastel';
+}
+
+export async function saveTheme(themeId: AppThemeId): Promise<void> {
+  try {
+    if (Platform.OS === 'web') {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(THEME_WEB_KEY, themeId);
+      }
+      return;
+    }
+    const file = new File(Paths.document, THEME_FILENAME);
+    if (!file.exists) {
+      file.create({ intermediates: true, overwrite: true });
+    }
+    file.write(themeId);
   } catch {}
 }

@@ -22,12 +22,20 @@ import { pickAndImportButtonsPack } from './src/services/packService';
 import {
   deleteLocalAudioIfOwned,
   getHapticsEnabled,
+  getSavedTheme,
   loadCustomCategories,
   loadSoundButtons,
   saveCustomCategories,
   saveHapticsEnabled,
   saveSoundButtons,
+  saveTheme,
 } from './src/services/storageService';
+import {
+  AppTheme,
+  AppThemeId,
+  getPastelCategoryStyle,
+  getThemeById,
+} from './src/theme/themes';
 import {
   DEFAULT_CATEGORIES,
   EDITABLE_CATEGORIES,
@@ -50,6 +58,7 @@ function ButtonSongApp() {
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(true);
+  const [themeId, setThemeId] = useState<AppThemeId>('pastel');
 
   const [editorVisible, setEditorVisible] = useState<boolean>(false);
   const [exportModalVisible, setExportModalVisible] = useState<boolean>(false);
@@ -58,6 +67,9 @@ function ButtonSongApp() {
   const [initialSourceMode, setInitialSourceMode] = useState<
     'file' | 'web' | 'preset'
   >('file');
+
+  const theme = useMemo(() => getThemeById(themeId), [themeId]);
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   const detectedHostIp = useMemo(() => {
     try {
@@ -86,18 +98,25 @@ function ButtonSongApp() {
 
     let mounted = true;
     (async () => {
-      const [loadedButtons, loadedPresets, loadedCategories, haptics] =
-        await Promise.all([
-          loadSoundButtons(),
-          loadPresetSoundButtons(),
-          loadCustomCategories(),
-          getHapticsEnabled(),
-        ]);
+      const [
+        loadedButtons,
+        loadedPresets,
+        loadedCategories,
+        haptics,
+        savedTheme,
+      ] = await Promise.all([
+        loadSoundButtons(),
+        loadPresetSoundButtons(),
+        loadCustomCategories(),
+        getHapticsEnabled(),
+        getSavedTheme(),
+      ]);
       if (!mounted) return;
       setButtons(loadedButtons);
       setPresets(loadedPresets);
       setCustomCategories(loadedCategories);
       setHapticsEnabled(haptics);
+      setThemeId(savedTheme);
       audioEngine.preloadButtons(loadedButtons);
     })();
 
@@ -137,6 +156,11 @@ function ButtonSongApp() {
 
   const handleStopAll = () => {
     audioEngine.stopAll();
+  };
+
+  const handleSelectTheme = async (nextThemeId: AppThemeId) => {
+    setThemeId(nextThemeId);
+    await saveTheme(nextThemeId);
   };
 
   const handleToggleHaptics = async () => {
@@ -322,10 +346,13 @@ function ButtonSongApp() {
   const activeCount = activeSoundIds.size;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
-      <StatusBar style="light" />
+    <SafeAreaView
+      style={styles.safeArea}
+      edges={['top', 'left', 'right', 'bottom']}
+    >
+      <StatusBar style={theme.statusBarStyle} />
 
-      {/* Cabecera moderna */}
+      {/* Cabecera */}
       <View style={styles.header}>
         <View style={styles.brandBlock}>
           <View style={styles.brandRow}>
@@ -368,13 +395,15 @@ function ButtonSongApp() {
             onPress={handleStopAll}
             style={[
               styles.stopAllBtn,
+              theme.id === 'pastel' && styles.stopAllBtnPastel,
               activeCount > 0 && styles.stopAllBtnActive,
             ]}
           >
             <Text
               style={[
                 styles.stopAllText,
-                activeCount > 0 && styles.stopAllTextActive,
+                (activeCount > 0 || theme.id === 'pastel') &&
+                  styles.stopAllTextActive,
               ]}
             >
               ⏹ Detener
@@ -393,7 +422,7 @@ function ButtonSongApp() {
                 value={searchQuery}
                 onChangeText={setSearchQuery}
                 placeholder="Buscar sonido por nombre o emoji..."
-                placeholderTextColor="#64748B"
+                placeholderTextColor={theme.colors.textMuted}
                 autoFocus
                 style={styles.searchInput}
               />
@@ -415,20 +444,32 @@ function ButtonSongApp() {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.categoriesScroll}
             >
-              {allFilterCategories.map((cat) => {
+              {allFilterCategories.map((cat, idx) => {
                 const active = selectedCategory === cat.id;
+                const pastelCat =
+                  theme.id === 'pastel'
+                    ? getPastelCategoryStyle(cat.id, idx)
+                    : null;
                 return (
                   <Pressable
                     key={cat.id}
                     onPress={() => setSelectedCategory(cat.id)}
                     style={[
                       styles.categoryPill,
-                      active && styles.categoryPillActive,
+                      pastelCat
+                        ? {
+                            backgroundColor: pastelCat.bg,
+                            borderColor: pastelCat.border,
+                            borderWidth: active ? 2 : 1.2,
+                            opacity: active ? 1 : 0.85,
+                          }
+                        : active && styles.categoryPillActive,
                     ]}
                   >
                     <Text
                       style={[
                         styles.categoryText,
+                        pastelCat && { color: theme.colors.text },
                         active && styles.categoryTextActive,
                       ]}
                     >
@@ -486,6 +527,7 @@ function ButtonSongApp() {
                     key={item.id}
                     item={item}
                     width={cardWidth}
+                    theme={theme}
                     isPlaying={activeSoundIds.has(item.id)}
                     onPlay={handlePlay}
                   />
@@ -502,6 +544,8 @@ function ButtonSongApp() {
             presetsCount={presets.length}
             activeSoundIds={activeSoundIds}
             hapticsEnabled={hapticsEnabled}
+            theme={theme}
+            onSelectTheme={handleSelectTheme}
             onToggleHaptics={handleToggleHaptics}
             onCreateNew={handleOpenCreate}
             onEditItem={handleOpenEdit}
@@ -563,6 +607,7 @@ function ButtonSongApp() {
         availablePresets={presets}
         categories={editableCategories}
         defaultServerIp={detectedHostIp}
+        theme={theme}
         initialSourceMode={initialSourceMode}
         onSave={handleSaveButton}
         onDelete={handleDeleteButton}
@@ -577,6 +622,7 @@ function ButtonSongApp() {
         visible={exportModalVisible}
         buttons={buttons}
         customCategories={customCategories}
+        theme={theme}
         onClose={() => setExportModalVisible(false)}
       />
     </SafeAreaView>
@@ -591,261 +637,273 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#080C14',
-  },
-  flex: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#161F30',
-    gap: 10,
-  },
-  brandBlock: {
-    flex: 1,
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  title: {
-    color: '#F8FAFC',
-    fontSize: 22,
-    fontWeight: '900',
-    letterSpacing: -0.3,
-  },
-  liveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#22C55E22',
-    borderWidth: 1,
-    borderColor: '#4ADE8066',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  liveBadgeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#4ADE80',
-  },
-  liveBadgeText: {
-    color: '#86EFAC',
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  subtitle: {
-    color: '#94A3B8',
-    fontSize: 11.5,
-    marginTop: 2,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  iconHeaderBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: '#111827',
-    borderWidth: 1,
-    borderColor: '#1F2937',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconHeaderBtnActive: {
-    borderColor: '#3B82F6',
-    backgroundColor: '#3B82F626',
-  },
-  iconHeaderText: {
-    fontSize: 16,
-  },
-  stopAllBtn: {
-    paddingHorizontal: 13,
-    paddingVertical: 9,
-    borderRadius: 12,
-    backgroundColor: '#111827',
-    borderWidth: 1,
-    borderColor: '#1F2937',
-  },
-  stopAllBtnActive: {
-    backgroundColor: '#EF4444',
-    borderColor: '#FCA5A5',
-  },
-  stopAllText: {
-    color: '#94A3B8',
-    fontSize: 12.5,
-    fontWeight: '800',
-  },
-  stopAllTextActive: {
-    color: '#FFFFFF',
-  },
-  searchContainer: {
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    position: 'relative',
-  },
-  searchInput: {
-    backgroundColor: '#111827',
-    borderWidth: 1,
-    borderColor: '#1F2937',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    paddingRight: 40,
-    color: '#F8FAFC',
-    fontSize: 14,
-  },
-  clearSearchBtn: {
-    position: 'absolute',
-    right: 26,
-    top: 19,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#334155',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  clearSearchText: {
-    color: '#F8FAFC',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  categoriesWrapper: {
-    paddingVertical: 10,
-  },
-  categoriesScroll: {
-    paddingHorizontal: 16,
-    gap: 8,
-  },
-  categoryPill: {
-    paddingHorizontal: 13,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: '#111827',
-    borderWidth: 1,
-    borderColor: '#1F2937',
-  },
-  categoryPillActive: {
-    backgroundColor: '#3B82F62A',
-    borderColor: '#3B82F6',
-  },
-  categoryText: {
-    color: '#94A3B8',
-    fontSize: 12.5,
-    fontWeight: '600',
-  },
-  categoryTextActive: {
-    color: '#F8FAFC',
-    fontWeight: '800',
-  },
-  gridContainer: {
-    paddingTop: 4,
-    paddingBottom: 24,
-    flexGrow: 1,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  emptyBox: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 52,
-    paddingHorizontal: 24,
-  },
-  emptyEmoji: {
-    fontSize: 44,
-    marginBottom: 10,
-  },
-  emptyTitle: {
-    color: '#F8FAFC',
-    fontSize: 18,
-    fontWeight: '800',
-    marginBottom: 6,
-  },
-  emptySubtitle: {
-    color: '#94A3B8',
-    fontSize: 13,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  emptyActions: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 16,
-  },
-  secondaryActionBtn: {
-    backgroundColor: '#111827',
-    borderWidth: 1,
-    borderColor: '#334155',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  secondaryActionText: {
-    color: '#F8FAFC',
-    fontWeight: '700',
-  },
-  primaryActionBtn: {
-    backgroundColor: '#3B82F6',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  primaryActionText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  bottomBar: {
-    flexDirection: 'row',
-    backgroundColor: '#0D131F',
-    borderTopWidth: 1,
-    borderTopColor: '#1E293B',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    gap: 10,
-  },
-  bottomTab: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 10,
-    borderRadius: 14,
-    backgroundColor: 'transparent',
-  },
-  bottomTabActive: {
-    backgroundColor: '#1E293B',
-    borderWidth: 1,
-    borderColor: '#334155',
-  },
-  bottomTabIcon: {
-    fontSize: 16,
-  },
-  bottomTabLabel: {
-    color: '#94A3B8',
-    fontSize: 13.5,
-    fontWeight: '700',
-  },
-  bottomTabLabelActive: {
-    color: '#F8FAFC',
-    fontWeight: '800',
-  },
-});
+function createStyles(theme: AppTheme) {
+  const { colors } = theme;
+  return StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
+    flex: {
+      flex: 1,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 16,
+      paddingTop: 10,
+      paddingBottom: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      gap: 10,
+    },
+    brandBlock: {
+      flex: 1,
+    },
+    brandRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    title: {
+      color: colors.text,
+      fontSize: 22,
+      fontWeight: '900',
+      letterSpacing: -0.3,
+    },
+    liveBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: '#22C55E22',
+      borderWidth: 1,
+      borderColor: '#4ADE8066',
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 999,
+    },
+    liveBadgeDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: '#22C55E',
+    },
+    liveBadgeText: {
+      color: '#16A34A',
+      fontSize: 10,
+      fontWeight: '800',
+    },
+    subtitle: {
+      color: colors.textSecondary,
+      fontSize: 11.5,
+      marginTop: 2,
+    },
+    headerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    iconHeaderBtn: {
+      width: 38,
+      height: 38,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    iconHeaderBtnActive: {
+      borderColor: colors.accent,
+      backgroundColor: colors.accentSoft,
+    },
+    iconHeaderText: {
+      fontSize: 16,
+    },
+    stopAllBtn: {
+      paddingHorizontal: 13,
+      paddingVertical: 9,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    stopAllBtnPastel: {
+      backgroundColor: '#FA7059',
+      borderColor: '#E55A44',
+      borderRadius: 14,
+    },
+    stopAllBtnActive: {
+      backgroundColor: '#EF4444',
+      borderColor: '#FCA5A5',
+    },
+    stopAllText: {
+      color: colors.textSecondary,
+      fontSize: 12.5,
+      fontWeight: '800',
+    },
+    stopAllTextActive: {
+      color: '#FFFFFF',
+    },
+    searchContainer: {
+      paddingHorizontal: 16,
+      paddingTop: 10,
+      position: 'relative',
+    },
+    searchInput: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      paddingRight: 40,
+      color: colors.text,
+      fontSize: 14,
+    },
+    clearSearchBtn: {
+      position: 'absolute',
+      right: 26,
+      top: 19,
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    clearSearchText: {
+      color: colors.text,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    categoriesWrapper: {
+      paddingVertical: 10,
+    },
+    categoriesScroll: {
+      paddingHorizontal: 16,
+      gap: 8,
+    },
+    categoryPill: {
+      paddingHorizontal: 13,
+      paddingVertical: 7,
+      borderRadius: 999,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    categoryPillActive: {
+      backgroundColor: colors.accentSoft,
+      borderColor: colors.accent,
+    },
+    categoryText: {
+      color: colors.textSecondary,
+      fontSize: 12.5,
+      fontWeight: '600',
+    },
+    categoryTextActive: {
+      color: colors.text,
+      fontWeight: '800',
+    },
+    gridContainer: {
+      paddingTop: 4,
+      paddingBottom: 24,
+      flexGrow: 1,
+    },
+    grid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+    },
+    emptyBox: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 52,
+      paddingHorizontal: 24,
+    },
+    emptyEmoji: {
+      fontSize: 44,
+      marginBottom: 10,
+    },
+    emptyTitle: {
+      color: colors.text,
+      fontSize: 18,
+      fontWeight: '800',
+      marginBottom: 6,
+    },
+    emptySubtitle: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      textAlign: 'center',
+      lineHeight: 20,
+    },
+    emptyActions: {
+      flexDirection: 'row',
+      gap: 10,
+      marginTop: 16,
+    },
+    secondaryActionBtn: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: 12,
+    },
+    secondaryActionText: {
+      color: colors.text,
+      fontWeight: '700',
+    },
+    primaryActionBtn: {
+      backgroundColor: colors.accent,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: 12,
+    },
+    primaryActionText: {
+      color: '#FFFFFF',
+      fontWeight: '700',
+    },
+    bottomBar: {
+      flexDirection: 'row',
+      backgroundColor: colors.bottomBar,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      gap: 10,
+    },
+    bottomTab: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      paddingVertical: 10,
+      borderRadius: theme.id === 'pastel' ? 999 : 14,
+      backgroundColor:
+        theme.id === 'pastel' ? colors.surfaceAlt : 'transparent',
+      borderWidth: theme.id === 'pastel' ? 1 : 0,
+      borderColor: theme.id === 'pastel' ? colors.border : 'transparent',
+    },
+    bottomTabActive: {
+      backgroundColor:
+        theme.id === 'pastel' ? colors.surface : colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+    },
+    bottomTabIcon: {
+      fontSize: 16,
+    },
+    bottomTabLabel: {
+      color: colors.textSecondary,
+      fontSize: 13.5,
+      fontWeight: '700',
+    },
+    bottomTabLabelActive: {
+      color: colors.text,
+      fontWeight: '800',
+    },
+  });
+}

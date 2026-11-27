@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppTheme, getPastelPadStyle } from '../theme/themes';
 import { SoundButtonItem } from '../types/sound';
 
 interface SoundPadButtonProps {
   item: SoundButtonItem;
   isPlaying: boolean;
   width: number;
+  theme: AppTheme;
   onPlay: (item: SoundButtonItem) => void;
 }
 
@@ -26,15 +28,105 @@ export const SoundPadButton: React.FC<SoundPadButtonProps> = ({
   item,
   isPlaying,
   width,
+  theme,
   onPlay,
 }) => {
   const [pressed, setPressed] = useState(false);
+  const { colors } = theme;
+  const isLight = theme.id === 'light';
+  const isPastel = theme.id === 'pastel';
+  const pastel = isPastel ? getPastelPadStyle(item.color) : null;
 
   const effectiveDurationMs = Math.max(
     100,
     (item.endMs && item.endMs > item.startMs ? item.endMs : item.durationMs) -
       (item.startMs || 0)
   );
+
+  if (isPastel && pastel) {
+    return (
+      <View style={[styles.outerWrapper, { width }]}>
+        {/* Zócalo 3D inferior en tono pastel más profundo */}
+        <View
+          style={[
+            styles.shadowBase,
+            {
+              backgroundColor: pastel.baseBg,
+              opacity: 1,
+            },
+          ]}
+        />
+
+        <Pressable
+          onPressIn={() => setPressed(true)}
+          onPressOut={() => setPressed(false)}
+          onPress={() => onPlay(item)}
+          style={styles.pressableArea}
+        >
+          <View
+            style={[
+              styles.card,
+              styles.pastelCard,
+              {
+                backgroundColor: pastel.cardBg,
+                borderColor: isPlaying ? '#FFFFFF' : pastel.borderColor,
+                borderWidth: isPlaying ? 2.5 : 1.4,
+                transform: [
+                  { translateY: pressed ? 4 : 0 },
+                  { scale: pressed ? 0.97 : 1 },
+                ],
+              },
+            ]}
+          >
+            <View style={styles.topRow}>
+              <View
+                style={[
+                  styles.ledDot,
+                  {
+                    backgroundColor: isPlaying ? '#FFFFFF' : pastel.dotColor,
+                  },
+                ]}
+              />
+
+              <View style={styles.topRightBadges}>
+                {item.isFavorite && <Text style={styles.favBadge}>⭐</Text>}
+                <View
+                  style={[
+                    styles.durationChip,
+                    {
+                      backgroundColor: colors.padDurationBg,
+                      borderColor: 'transparent',
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.durationText,
+                      { color: colors.padDurationText },
+                    ]}
+                  >
+                    {formatDurationMs(effectiveDurationMs)}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.pastelCenterContent}>
+              <Text style={styles.pastelEmoji}>{item.emoji}</Text>
+              <Text
+                style={[styles.pastelName, { color: pastel.textColor }]}
+                numberOfLines={2}
+              >
+                {item.name}
+              </Text>
+            </View>
+
+            <View style={styles.pastelSpacer} />
+          </View>
+        </Pressable>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.outerWrapper, { width }]}>
@@ -44,7 +136,7 @@ export const SoundPadButton: React.FC<SoundPadButtonProps> = ({
           styles.shadowBase,
           {
             backgroundColor: item.color,
-            opacity: isPlaying ? 0.9 : 0.42,
+            opacity: isPlaying ? 0.9 : isLight ? 0.65 : 0.42,
           },
         ]}
       />
@@ -59,8 +151,16 @@ export const SoundPadButton: React.FC<SoundPadButtonProps> = ({
           style={[
             styles.card,
             {
-              borderColor: isPlaying ? '#FFFFFF' : `${item.color}CC`,
-              backgroundColor: isPlaying ? `${item.color}3D` : '#111827',
+              borderColor: isPlaying
+                ? isLight
+                  ? item.color
+                  : '#FFFFFF'
+                : `${item.color}CC`,
+              backgroundColor: isPlaying
+                ? isLight
+                  ? `${item.color}28`
+                  : `${item.color}3D`
+                : colors.padBg,
               transform: [
                 { translateY: pressed ? 4 : 0 },
                 { scale: pressed ? 0.97 : 1 },
@@ -74,15 +174,28 @@ export const SoundPadButton: React.FC<SoundPadButtonProps> = ({
               style={[
                 styles.ledDot,
                 {
-                  backgroundColor: isPlaying ? '#4ADE80' : item.color,
+                  backgroundColor: isPlaying ? '#22C55E' : item.color,
                 },
               ]}
             />
 
             <View style={styles.topRightBadges}>
               {item.isFavorite && <Text style={styles.favBadge}>⭐</Text>}
-              <View style={styles.durationChip}>
-                <Text style={styles.durationText}>
+              <View
+                style={[
+                  styles.durationChip,
+                  {
+                    backgroundColor: colors.padDurationBg,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.durationText,
+                    { color: colors.padDurationText },
+                  ]}
+                >
                   {formatDurationMs(effectiveDurationMs)}
                 </Text>
               </View>
@@ -104,7 +217,10 @@ export const SoundPadButton: React.FC<SoundPadButtonProps> = ({
             >
               <Text style={styles.emoji}>{item.emoji}</Text>
             </View>
-            <Text style={styles.name} numberOfLines={2}>
+            <Text
+              style={[styles.name, { color: colors.text }]}
+              numberOfLines={2}
+            >
               {item.name}
             </Text>
           </View>
@@ -114,8 +230,8 @@ export const SoundPadButton: React.FC<SoundPadButtonProps> = ({
             style={[
               styles.bottomGlowBar,
               {
-                backgroundColor: isPlaying ? '#FFFFFF' : item.color,
-                opacity: isPlaying ? 0.95 : 0.55,
+                backgroundColor: isPlaying && !isLight ? '#FFFFFF' : item.color,
+                opacity: isPlaying ? 0.95 : 0.6,
               },
             ]}
           />
@@ -152,6 +268,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     overflow: 'hidden',
   },
+  pastelCard: {
+    borderRadius: 18,
+    paddingHorizontal: 8,
+    paddingTop: 8,
+    paddingBottom: 10,
+  },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -171,19 +293,21 @@ const styles = StyleSheet.create({
     fontSize: 10,
   },
   durationChip: {
-    backgroundColor: '#0B101B',
-    borderRadius: 7,
-    paddingHorizontal: 5,
+    borderRadius: 999,
+    paddingHorizontal: 6,
     paddingVertical: 2,
     borderWidth: 1,
-    borderColor: '#1F2937',
   },
   durationText: {
-    color: '#CBD5E1',
     fontSize: 9.5,
     fontWeight: '700',
   },
   centerContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  pastelCenterContent: {
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
@@ -199,12 +323,26 @@ const styles = StyleSheet.create({
   emoji: {
     fontSize: 25,
   },
+  pastelEmoji: {
+    fontSize: 38,
+    textShadowColor: 'rgba(0, 0, 0, 0.16)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 4,
+  },
   name: {
-    color: '#F8FAFC',
     fontSize: 12.5,
     fontWeight: '800',
     textAlign: 'center',
     lineHeight: 15,
+  },
+  pastelName: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    textAlign: 'center',
+    lineHeight: 15,
+  },
+  pastelSpacer: {
+    height: 2,
   },
   bottomGlowBar: {
     height: 3,

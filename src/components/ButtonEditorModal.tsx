@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -22,6 +22,7 @@ import {
   getSavedServerUrl,
   saveServerUrl,
 } from '../services/storageService';
+import { AppTheme } from '../theme/themes';
 import {
   BUTTON_COLORS,
   BUTTON_EMOJIS,
@@ -38,6 +39,7 @@ interface ButtonEditorModalProps {
   availablePresets: SoundButtonItem[];
   categories: SoundCategory[];
   defaultServerIp: string;
+  theme: AppTheme;
   initialSourceMode?: 'file' | 'web' | 'preset';
   onSave: (item: SoundButtonItem) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -69,12 +71,14 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
   availablePresets,
   categories,
   defaultServerIp,
+  theme,
   initialSourceMode = 'file',
   onSave,
   onDelete,
   onCreateCategory,
   onClose,
 }) => {
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('🔊');
   const [customEmoji, setCustomEmoji] = useState('');
@@ -681,7 +685,12 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
                       loadingWeb && styles.disabledBtn,
                     ]}
                   >
-                    <Text style={styles.webActionText}>
+                    <Text
+                      style={[
+                        styles.webActionText,
+                        looksLikeDirectAudio && { color: '#FFFFFF' },
+                      ]}
+                    >
                       🔗 Enlace directo
                     </Text>
                   </Pressable>
@@ -698,7 +707,12 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
                       loadingWeb && styles.disabledBtn,
                     ]}
                   >
-                    <Text style={styles.webActionText}>
+                    <Text
+                      style={[
+                        styles.webActionText,
+                        !looksLikeDirectAudio && { color: '#FFFFFF' },
+                      ]}
+                    >
                       🎬 Extraer (YT / Web)
                     </Text>
                   </Pressable>
@@ -814,6 +828,7 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
               <AudioTrimmer
                 uri={audioUri}
                 accentColor={color}
+                theme={theme}
                 initialDurationMs={totalDurationMs}
                 startMs={startMs}
                 endMs={endMs}
@@ -986,450 +1001,453 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#0F172A',
-  },
-  flex: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
-  },
-  headerSideBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 4,
-  },
-  cancelText: {
-    color: '#94A3B8',
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  headerTitle: {
-    color: '#F8FAFC',
-    fontSize: 17,
-    fontWeight: '800',
-  },
-  saveHeaderBtn: {
-    backgroundColor: '#3B82F6',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
-  },
-  disabledBtn: {
-    opacity: 0.6,
-  },
-  saveHeaderText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  content: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  previewSection: {
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-  previewOuter: {
-    width: 146,
-    height: 120,
-    position: 'relative',
-  },
-  previewShadow: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 6,
-    bottom: 0,
-    borderRadius: 20,
-    opacity: 0.5,
-  },
-  previewCard: {
-    flex: 1,
-    marginBottom: 6,
-    borderRadius: 20,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 12,
-    gap: 6,
-  },
-  previewEmoji: {
-    fontSize: 32,
-  },
-  previewName: {
-    color: '#F8FAFC',
-    fontSize: 14,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  label: {
-    color: '#CBD5E1',
-    fontSize: 13,
-    fontWeight: '700',
-    marginBottom: 8,
-    marginTop: 14,
-  },
-  labelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 14,
-    marginBottom: 8,
-  },
-  modeTabs: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  modeTab: {
-    flex: 1,
-    paddingVertical: 11,
-    paddingHorizontal: 8,
-    borderRadius: 14,
-    backgroundColor: '#1E293B',
-    borderWidth: 1.5,
-    borderColor: '#334155',
-    alignItems: 'center',
-  },
-  modeTabText: {
-    color: '#94A3B8',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  modeTabTextActive: {
-    color: '#F8FAFC',
-  },
-  pickerBox: {
-    marginTop: 10,
-  },
-  pickFileBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1E293B',
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    gap: 12,
-  },
-  pickFileIcon: {
-    fontSize: 26,
-  },
-  pickFileTextWrap: {
-    flex: 1,
-  },
-  pickFileTitle: {
-    color: '#F8FAFC',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  pickFileSubtitle: {
-    color: '#94A3B8',
-    fontSize: 12,
-    marginTop: 2,
-  },
-  webBox: {
-    marginTop: 10,
-    backgroundColor: '#1E293B88',
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#334155',
-    gap: 10,
-  },
-  webHint: {
-    color: '#94A3B8',
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  webButtonsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  webActionBtn: {
-    flex: 1,
-    paddingVertical: 11,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    backgroundColor: '#1E293B',
-    borderWidth: 1.5,
-    borderColor: '#475569',
-    alignItems: 'center',
-  },
-  webActionText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  loadingWebRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 4,
-  },
-  loadingWebText: {
-    color: '#CBD5E1',
-    fontSize: 12,
-  },
-  errorBox: {
-    backgroundColor: '#7F1D1D66',
-    borderWidth: 1,
-    borderColor: '#EF4444',
-    borderRadius: 10,
-    padding: 10,
-  },
-  errorText: {
-    color: '#FCA5A5',
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  serverBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 4,
-  },
-  serverStatusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  serverDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  serverStatusText: {
-    color: '#94A3B8',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  serverConfigLink: {
-    color: '#38BDF8',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  serverConfigBox: {
-    backgroundColor: '#0F172A',
-    borderRadius: 12,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: '#334155',
-    gap: 8,
-  },
-  serverHelpText: {
-    color: '#94A3B8',
-    fontSize: 11,
-    lineHeight: 16,
-  },
-  codeInline: {
-    color: '#38BDF8',
-    fontWeight: '700',
-  },
-  serverInputRow: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'center',
-  },
-  serverSaveBtn: {
-    backgroundColor: '#3B82F6',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  serverSaveBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  presetList: {
-    marginTop: 10,
-    gap: 8,
-  },
-  presetRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1E293B',
-    borderWidth: 1.5,
-    borderColor: '#334155',
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 10,
-  },
-  presetEmoji: {
-    fontSize: 20,
-  },
-  presetName: {
-    flex: 1,
-    color: '#F8FAFC',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  presetPlayTag: {
-    color: '#94A3B8',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  input: {
-    backgroundColor: '#1E293B',
-    borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    color: '#F8FAFC',
-    fontSize: 15,
-  },
-  customEmojiInput: {
-    backgroundColor: '#1E293B',
-    borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    color: '#F8FAFC',
-    fontSize: 14,
-    width: 120,
-    textAlign: 'center',
-  },
-  colorGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  colorCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  colorCircleSelected: {
-    borderColor: '#FFFFFF',
-    transform: [{ scale: 1.08 }],
-  },
-  checkMark: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '900',
-  },
-  emojiGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  emojiCell: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: '#1E293B',
-    borderWidth: 1.5,
-    borderColor: '#334155',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emojiCellText: {
-    fontSize: 22,
-  },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  catChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: '#1E293B',
-    borderWidth: 1.5,
-    borderColor: '#334155',
-  },
-  catChipText: {
-    color: '#E2E8F0',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  newInlineCatChip: {
-    borderColor: '#3B82F688',
-    backgroundColor: '#3B82F61A',
-  },
-  newInlineCatChipText: {
-    color: '#93C5FD',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  inlineCatBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 10,
-  },
-  inlineCatIconInput: {
-    width: 48,
-    backgroundColor: '#1E293B',
-    borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 12,
-    paddingVertical: 11,
-    color: '#F8FAFC',
-    fontSize: 18,
-    textAlign: 'center',
-  },
-  inlineCatSaveBtn: {
-    backgroundColor: '#3B82F6',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  inlineCatSaveText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  favoriteToggle: {
-    marginTop: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    backgroundColor: '#1E293B',
-    borderWidth: 1.5,
-    borderColor: '#334155',
-    alignItems: 'center',
-  },
-  favoriteToggleActive: {
-    borderColor: '#EAB308',
-    backgroundColor: '#EAB30822',
-  },
-  favoriteToggleText: {
-    color: '#F8FAFC',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  deleteBtn: {
-    marginTop: 24,
-    paddingVertical: 14,
-    borderRadius: 14,
-    backgroundColor: '#7F1D1D',
-    borderWidth: 1,
-    borderColor: '#EF4444',
-    alignItems: 'center',
-  },
-  deleteBtnText: {
-    color: '#FEE2E2',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-});
+function createStyles(theme: AppTheme) {
+  const { colors } = theme;
+  return StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: colors.bg,
+    },
+    flex: {
+      flex: 1,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    headerSideBtn: {
+      paddingVertical: 6,
+      paddingHorizontal: 4,
+    },
+    cancelText: {
+      color: colors.textSecondary,
+      fontSize: 15,
+      fontWeight: '600',
+    },
+    headerTitle: {
+      color: colors.text,
+      fontSize: 17,
+      fontWeight: '800',
+    },
+    saveHeaderBtn: {
+      backgroundColor: colors.accent,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 12,
+    },
+    disabledBtn: {
+      opacity: 0.6,
+    },
+    saveHeaderText: {
+      color: '#FFFFFF',
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    content: {
+      padding: 16,
+      paddingBottom: 40,
+    },
+    previewSection: {
+      alignItems: 'center',
+      marginBottom: 14,
+    },
+    previewOuter: {
+      width: 146,
+      height: 120,
+      position: 'relative',
+    },
+    previewShadow: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: 6,
+      bottom: 0,
+      borderRadius: 20,
+      opacity: 0.5,
+    },
+    previewCard: {
+      flex: 1,
+      marginBottom: 6,
+      borderRadius: 20,
+      borderWidth: 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: 12,
+      gap: 6,
+    },
+    previewEmoji: {
+      fontSize: 32,
+    },
+    previewName: {
+      color: colors.text,
+      fontSize: 14,
+      fontWeight: '700',
+      textAlign: 'center',
+    },
+    label: {
+      color: colors.text,
+      fontSize: 13,
+      fontWeight: '700',
+      marginBottom: 8,
+      marginTop: 14,
+    },
+    labelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: 14,
+      marginBottom: 8,
+    },
+    modeTabs: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    modeTab: {
+      flex: 1,
+      paddingVertical: 11,
+      paddingHorizontal: 8,
+      borderRadius: 14,
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderColor: colors.borderStrong,
+      alignItems: 'center',
+    },
+    modeTabText: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    modeTabTextActive: {
+      color: colors.text,
+    },
+    pickerBox: {
+      marginTop: 10,
+    },
+    pickFileBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 14,
+      gap: 12,
+    },
+    pickFileIcon: {
+      fontSize: 26,
+    },
+    pickFileTextWrap: {
+      flex: 1,
+    },
+    pickFileTitle: {
+      color: colors.text,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    pickFileSubtitle: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      marginTop: 2,
+    },
+    webBox: {
+      marginTop: 10,
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 10,
+    },
+    webHint: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      lineHeight: 17,
+    },
+    webButtonsRow: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    webActionBtn: {
+      flex: 1,
+      paddingVertical: 11,
+      paddingHorizontal: 10,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1.5,
+      borderColor: colors.borderStrong,
+      alignItems: 'center',
+    },
+    webActionText: {
+      color: colors.text,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    loadingWebRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 4,
+    },
+    loadingWebText: {
+      color: colors.textSecondary,
+      fontSize: 12,
+    },
+    errorBox: {
+      backgroundColor: colors.dangerBg,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+      borderRadius: 10,
+      padding: 10,
+    },
+    errorText: {
+      color: colors.dangerText,
+      fontSize: 12,
+      lineHeight: 17,
+    },
+    serverBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingTop: 4,
+    },
+    serverStatusRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    serverDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+    },
+    serverStatusText: {
+      color: colors.textSecondary,
+      fontSize: 11,
+      fontWeight: '600',
+    },
+    serverConfigLink: {
+      color: colors.accent,
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    serverConfigBox: {
+      backgroundColor: colors.surfaceDeep,
+      borderRadius: 12,
+      padding: 10,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      gap: 8,
+    },
+    serverHelpText: {
+      color: colors.textSecondary,
+      fontSize: 11,
+      lineHeight: 16,
+    },
+    codeInline: {
+      color: colors.accent,
+      fontWeight: '700',
+    },
+    serverInputRow: {
+      flexDirection: 'row',
+      gap: 8,
+      alignItems: 'center',
+    },
+    serverSaveBtn: {
+      backgroundColor: colors.accent,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderRadius: 12,
+    },
+    serverSaveBtnText: {
+      color: '#FFFFFF',
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    presetList: {
+      marginTop: 10,
+      gap: 8,
+    },
+    presetRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      borderRadius: 14,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      gap: 10,
+    },
+    presetEmoji: {
+      fontSize: 20,
+    },
+    presetName: {
+      flex: 1,
+      color: colors.text,
+      fontSize: 14,
+      fontWeight: '600',
+    },
+    presetPlayTag: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    input: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      color: colors.text,
+      fontSize: 15,
+    },
+    customEmojiInput: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      borderRadius: 10,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      color: colors.text,
+      fontSize: 14,
+      width: 120,
+      textAlign: 'center',
+    },
+    colorGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 10,
+    },
+    colorCircle: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 2,
+      borderColor: 'transparent',
+    },
+    colorCircleSelected: {
+      borderColor: colors.text,
+      transform: [{ scale: 1.08 }],
+    },
+    checkMark: {
+      color: '#FFFFFF',
+      fontSize: 16,
+      fontWeight: '900',
+    },
+    emojiGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    emojiCell: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    emojiCellText: {
+      fontSize: 22,
+    },
+    chipRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    catChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+    },
+    catChipText: {
+      color: colors.text,
+      fontSize: 13,
+      fontWeight: '600',
+    },
+    newInlineCatChip: {
+      borderColor: colors.accent,
+      backgroundColor: colors.accentSoft,
+    },
+    newInlineCatChipText: {
+      color: colors.accentText,
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    inlineCatBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginTop: 10,
+    },
+    inlineCatIconInput: {
+      width: 48,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      borderRadius: 12,
+      paddingVertical: 11,
+      color: colors.text,
+      fontSize: 18,
+      textAlign: 'center',
+    },
+    inlineCatSaveBtn: {
+      backgroundColor: colors.accent,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderRadius: 12,
+    },
+    inlineCatSaveText: {
+      color: '#FFFFFF',
+      fontSize: 13,
+      fontWeight: '800',
+    },
+    favoriteToggle: {
+      marginTop: 14,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      borderRadius: 14,
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      alignItems: 'center',
+    },
+    favoriteToggleActive: {
+      borderColor: '#EAB308',
+      backgroundColor: '#EAB30822',
+    },
+    favoriteToggleText: {
+      color: colors.text,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    deleteBtn: {
+      marginTop: 24,
+      paddingVertical: 14,
+      borderRadius: 14,
+      backgroundColor: colors.dangerBg,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+      alignItems: 'center',
+    },
+    deleteBtnText: {
+      color: colors.dangerText,
+      fontSize: 15,
+      fontWeight: '700',
+    },
+  });
+}

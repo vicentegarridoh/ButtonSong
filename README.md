@@ -170,6 +170,19 @@ Cada hito produce una versión funcional y verificable en el teléfono antes de 
 
 ---
 
+### Hito 7 — Estilos y Temas
+**Objetivo:** Permitir personalizar la apariencia general de la app con distintos temas visuales.
+
+- [x] **Modo Claro / Oscuro**:
+  - Sistema centralizado de temas (colores de fondo, tarjetas, textos, barra inferior y `StatusBar`).
+  - Selector para cambiar entre **Claro** y **Oscuro** desde **🛠️ Estudio**, con guardado persistente de la preferencia elegida.
+- [x] **Estilo Pastel**:
+  - Tarjetas completas en tonos pastel suaves con base 3D profunda, fondo crema cálido (`#FAF7F2`), botón coral de Detener y píldoras de categorías en colores pastel individuales.
+- [ ] **Estilos adicionales** *(por definir)*:
+  - Arquitectura preparada para sumar nuevos estilos visuales de tablero/botones próximamente.
+
+---
+
 ### Extra Final — Nivelación de volumen
 **Objetivo:** Que todos los sonidos del tablero suenen a un volumen equilibrado entre sí.
 

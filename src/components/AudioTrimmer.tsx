@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   GestureResponderEvent,
@@ -14,12 +14,14 @@ import {
   type AudioPlayer,
   type AudioStatus,
 } from 'expo-audio';
+import { AppTheme } from '../theme/themes';
 
 export const MAX_CLIP_DURATION_MS = 60_000; // Máximo 1 minuto por botón
 
 interface AudioTrimmerProps {
   uri: string;
   accentColor: string;
+  theme: AppTheme;
   initialDurationMs?: number;
   startMs: number;
   endMs: number;
@@ -45,11 +47,13 @@ export function formatTimeMs(ms: number): string {
 export const AudioTrimmer: React.FC<AudioTrimmerProps> = ({
   uri,
   accentColor,
+  theme,
   initialDurationMs = 0,
   startMs,
   endMs,
   onChangeRange,
 }) => {
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [totalDurationMs, setTotalDurationMs] = useState<number>(initialDurationMs);
   const [loadingAudio, setLoadingAudio] = useState<boolean>(true);
   const [isPlayingPreview, setIsPlayingPreview] = useState<boolean>(false);
@@ -407,7 +411,9 @@ export const AudioTrimmer: React.FC<AudioTrimmerProps> = ({
                       styles.waveBar,
                       {
                         height: `${Math.round(heightPct * 78)}%`,
-                        backgroundColor: inRange ? accentColor : '#334155',
+                        backgroundColor: inRange
+                          ? accentColor
+                          : theme.colors.borderStrong,
                         opacity: inRange ? 1 : 0.45,
                       },
                     ]}
@@ -534,194 +540,199 @@ export const AudioTrimmer: React.FC<AudioTrimmerProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    backgroundColor: '#020617',
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#1E293B',
-    marginTop: 12,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-  },
-  title: {
-    color: '#F8FAFC',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  durationBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    backgroundColor: '#0F172A',
-  },
-  durationBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  loadingBox: {
-    paddingVertical: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  loadingText: {
-    color: '#94A3B8',
-    fontSize: 13,
-  },
-  touchModeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 10,
-    flexWrap: 'wrap',
-  },
-  touchModeLabel: {
-    color: '#94A3B8',
-    fontSize: 12,
-    marginRight: 2,
-  },
-  touchModeChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#334155',
-    backgroundColor: '#1E293B',
-  },
-  touchModeChipText: {
-    color: '#CBD5E1',
-    fontSize: 11,
-  },
-  resetChip: {
-    marginLeft: 'auto',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: '#1E293B',
-    borderWidth: 1,
-    borderColor: '#475569',
-  },
-  resetChipText: {
-    color: '#E2E8F0',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  waveformWrapper: {
-    height: 76,
-    backgroundColor: '#0F172A',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#1E293B',
-    overflow: 'hidden',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  selectedRegion: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    borderLeftWidth: 3,
-    borderRightWidth: 3,
-  },
-  barsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 8,
-    height: '100%',
-  },
-  waveBar: {
-    width: 4,
-    borderRadius: 2,
-  },
-  playheadLine: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    width: 2,
-    backgroundColor: '#FFFFFF',
-  },
-  timeLabelsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 6,
-    marginBottom: 12,
-  },
-  timeLabel: {
-    color: '#E2E8F0',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  timeLabelMuted: {
-    color: '#64748B',
-    fontSize: 12,
-  },
-  fineControlsGrid: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 12,
-  },
-  fineControlBox: {
-    flex: 1,
-    backgroundColor: '#1E293B',
-    borderRadius: 12,
-    padding: 10,
-    alignItems: 'center',
-  },
-  fineControlTitle: {
-    color: '#CBD5E1',
-    fontSize: 11,
-    fontWeight: '700',
-    marginBottom: 6,
-  },
-  secInput: {
-    width: '100%',
-    backgroundColor: '#0F172A',
-    color: '#F8FAFC',
-    borderRadius: 8,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    textAlign: 'center',
-    fontSize: 15,
-    fontWeight: '700',
-    borderWidth: 1,
-    borderColor: '#334155',
-    marginBottom: 8,
-  },
-  stepButtonsRow: {
-    flexDirection: 'row',
-    gap: 4,
-    width: '100%',
-    justifyContent: 'space-between',
-  },
-  stepBtn: {
-    flex: 1,
-    backgroundColor: '#334155',
-    paddingVertical: 6,
-    borderRadius: 6,
-    alignItems: 'center',
-  },
-  stepBtnText: {
-    color: '#F8FAFC',
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  previewButton: {
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  previewButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '800',
-  },
-});
+function createStyles(theme: AppTheme) {
+  const { colors } = theme;
+  return StyleSheet.create({
+    container: {
+      backgroundColor: colors.surfaceDeep,
+      borderRadius: 16,
+      padding: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      marginTop: 12,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 10,
+    },
+    title: {
+      color: colors.text,
+      fontSize: 15,
+      fontWeight: '700',
+    },
+    durationBadge: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+      borderWidth: 1,
+      backgroundColor: colors.surface,
+    },
+    durationBadgeText: {
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    loadingBox: {
+      paddingVertical: 28,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+    },
+    loadingText: {
+      color: colors.textSecondary,
+      fontSize: 13,
+    },
+    touchModeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginBottom: 10,
+      flexWrap: 'wrap',
+    },
+    touchModeLabel: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      marginRight: 2,
+    },
+    touchModeChip: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      backgroundColor: colors.surfaceAlt,
+    },
+    touchModeChipText: {
+      color: colors.text,
+      fontSize: 11,
+    },
+    resetChip: {
+      marginLeft: 'auto',
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceAlt,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+    },
+    resetChipText: {
+      color: colors.text,
+      fontSize: 11,
+      fontWeight: '600',
+    },
+    waveformWrapper: {
+      height: 76,
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      overflow: 'hidden',
+      justifyContent: 'center',
+      position: 'relative',
+    },
+    selectedRegion: {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      borderLeftWidth: 3,
+      borderRightWidth: 3,
+    },
+    barsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 8,
+      height: '100%',
+    },
+    waveBar: {
+      width: 4,
+      borderRadius: 2,
+    },
+    playheadLine: {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      width: 2,
+      backgroundColor: colors.text,
+    },
+    timeLabelsRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginTop: 6,
+      marginBottom: 12,
+    },
+    timeLabel: {
+      color: colors.text,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    timeLabelMuted: {
+      color: colors.textMuted,
+      fontSize: 12,
+    },
+    fineControlsGrid: {
+      flexDirection: 'row',
+      gap: 10,
+      marginBottom: 12,
+    },
+    fineControlBox: {
+      flex: 1,
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: 12,
+      padding: 10,
+      alignItems: 'center',
+    },
+    fineControlTitle: {
+      color: colors.text,
+      fontSize: 11,
+      fontWeight: '700',
+      marginBottom: 6,
+    },
+    secInput: {
+      width: '100%',
+      backgroundColor: colors.surface,
+      color: colors.text,
+      borderRadius: 8,
+      paddingVertical: 6,
+      paddingHorizontal: 10,
+      textAlign: 'center',
+      fontSize: 15,
+      fontWeight: '700',
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      marginBottom: 8,
+    },
+    stepButtonsRow: {
+      flexDirection: 'row',
+      gap: 4,
+      width: '100%',
+      justifyContent: 'space-between',
+    },
+    stepBtn: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      paddingVertical: 6,
+      borderRadius: 6,
+      alignItems: 'center',
+    },
+    stepBtnText: {
+      color: colors.text,
+      fontSize: 10,
+      fontWeight: '700',
+    },
+    previewButton: {
+      paddingVertical: 12,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    previewButtonText: {
+      color: '#FFFFFF',
+      fontSize: 14,
+      fontWeight: '800',
+    },
+  });
+}
