@@ -202,9 +202,9 @@ function ButtonSongApp() {
     audioEngine.preloadButtons(missing);
   };
 
-  const horizontalPadding = 16;
-  const gap = 12;
-  const columns = windowWidth >= 820 ? 4 : windowWidth >= 560 ? 3 : 2;
+  const horizontalPadding = 12;
+  const gap = 10;
+  const columns = 3;
   const cardWidth = Math.floor(
     (windowWidth - horizontalPadding * 2 - gap * (columns - 1)) / columns
   );

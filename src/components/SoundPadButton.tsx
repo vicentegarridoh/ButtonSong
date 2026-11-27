@@ -20,8 +20,7 @@ function formatDurationMs(ms: number): string {
 }
 
 /**
- * Pad táctil limpio para el tablero principal.
- * Diseñado exclusivamente para disparar/reiniciar sonidos sin botones de edición ni ruido visual.
+ * Pad táctil compacto para grilla de 3 columnas en el tablero principal.
  */
 export const SoundPadButton: React.FC<SoundPadButtonProps> = ({
   item,
@@ -64,7 +63,7 @@ export const SoundPadButton: React.FC<SoundPadButtonProps> = ({
               backgroundColor: isPlaying ? `${item.color}3D` : '#111827',
               transform: [
                 { translateY: pressed ? 4 : 0 },
-                { scale: pressed ? 0.98 : 1 },
+                { scale: pressed ? 0.97 : 1 },
               ],
             },
           ]}
@@ -73,23 +72,12 @@ export const SoundPadButton: React.FC<SoundPadButtonProps> = ({
           <View style={styles.topRow}>
             <View
               style={[
-                styles.ledPill,
+                styles.ledDot,
                 {
-                  backgroundColor: isPlaying ? '#22C55E26' : '#0B101B',
-                  borderColor: isPlaying ? '#4ADE80' : '#1F2937',
+                  backgroundColor: isPlaying ? '#4ADE80' : item.color,
                 },
               ]}
-            >
-              <View
-                style={[
-                  styles.ledDot,
-                  {
-                    backgroundColor: isPlaying ? '#4ADE80' : item.color,
-                  },
-                ]}
-              />
-              {isPlaying && <Text style={styles.liveText}>LIVE</Text>}
-            </View>
+            />
 
             <View style={styles.topRightBadges}>
               {item.isFavorite && <Text style={styles.favBadge}>⭐</Text>}
@@ -139,28 +127,28 @@ export const SoundPadButton: React.FC<SoundPadButtonProps> = ({
 
 const styles = StyleSheet.create({
   outerWrapper: {
-    height: 158,
+    height: 132,
     position: 'relative',
   },
   shadowBase: {
     position: 'absolute',
     left: 2,
     right: 2,
-    top: 7,
+    top: 6,
     bottom: 0,
-    borderRadius: 22,
+    borderRadius: 18,
   },
   pressableArea: {
     flex: 1,
-    marginBottom: 6,
+    marginBottom: 5,
   },
   card: {
     flex: 1,
-    borderRadius: 22,
-    borderWidth: 1.8,
-    paddingHorizontal: 12,
-    paddingTop: 10,
-    paddingBottom: 10,
+    borderRadius: 18,
+    borderWidth: 1.6,
+    paddingHorizontal: 8,
+    paddingTop: 8,
+    paddingBottom: 8,
     justifyContent: 'space-between',
     overflow: 'hidden',
   },
@@ -169,73 +157,58 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  ledPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
   ledDot: {
     width: 7,
     height: 7,
     borderRadius: 4,
   },
-  liveText: {
-    color: '#4ADE80',
-    fontSize: 9,
-    fontWeight: '900',
-    letterSpacing: 0.6,
-  },
   topRightBadges: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 3,
   },
   favBadge: {
-    fontSize: 11,
+    fontSize: 10,
   },
   durationChip: {
     backgroundColor: '#0B101B',
-    borderRadius: 8,
-    paddingHorizontal: 7,
+    borderRadius: 7,
+    paddingHorizontal: 5,
     paddingVertical: 2,
     borderWidth: 1,
     borderColor: '#1F2937',
   },
   durationText: {
     color: '#CBD5E1',
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: '700',
   },
   centerContent: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
   },
   emojiMedallion: {
-    width: 54,
-    height: 54,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emoji: {
-    fontSize: 30,
+    fontSize: 25,
   },
   name: {
     color: '#F8FAFC',
-    fontSize: 14,
+    fontSize: 12.5,
     fontWeight: '800',
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: 15,
   },
   bottomGlowBar: {
     height: 3,
-    width: '38%',
+    width: '40%',
     alignSelf: 'center',
     borderRadius: 999,
   },
