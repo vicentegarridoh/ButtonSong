@@ -18,11 +18,18 @@ import { audioEngine } from './src/services/audioEngine';
 import {
   deleteLocalAudioIfOwned,
   getHapticsEnabled,
+  loadCustomCategories,
   loadSoundButtons,
+  saveCustomCategories,
   saveHapticsEnabled,
   saveSoundButtons,
 } from './src/services/storageService';
-import { DEFAULT_CATEGORIES, SoundButtonItem } from './src/types/sound';
+import {
+  DEFAULT_CATEGORIES,
+  EDITABLE_CATEGORIES,
+  SoundButtonItem,
+  SoundCategory,
+} from './src/types/sound';
 import { triggerPadHaptic } from './src/utils/haptics';
 import { loadPresetSoundButtons } from './src/utils/synthWav';
 
@@ -33,6 +40,7 @@ function ButtonSongApp() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('board');
   const [buttons, setButtons] = useState<SoundButtonItem[]>([]);
   const [presets, setPresets] = useState<SoundButtonItem[]>([]);
+  const [customCategories, setCustomCategories] = useState<SoundCategory[]>([]);
   const [activeSoundIds, setActiveSoundIds] = useState<Set<string>>(new Set());
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
@@ -72,14 +80,17 @@ function ButtonSongApp() {
 
     let mounted = true;
     (async () => {
-      const [loadedButtons, loadedPresets, haptics] = await Promise.all([
-        loadSoundButtons(),
-        loadPresetSoundButtons(),
-        getHapticsEnabled(),
-      ]);
+      const [loadedButtons, loadedPresets, loadedCategories, haptics] =
+        await Promise.all([
+          loadSoundButtons(),
+          loadPresetSoundButtons(),
+          loadCustomCategories(),
+          getHapticsEnabled(),
+        ]);
       if (!mounted) return;
       setButtons(loadedButtons);
       setPresets(loadedPresets);
+      setCustomCategories(loadedCategories);
       setHapticsEnabled(haptics);
       audioEngine.preloadButtons(loadedButtons);
     })();
@@ -202,6 +213,61 @@ function ButtonSongApp() {
     audioEngine.preloadButtons(missing);
   };
 
+  const allFilterCategories = useMemo(
+    () => [...DEFAULT_CATEGORIES, ...customCategories],
+    [customCategories]
+  );
+
+  const editableCategories = useMemo(
+    () => [...EDITABLE_CATEGORIES, ...customCategories],
+    [customCategories]
+  );
+
+  const handleCreateCategory = async (
+    label: string,
+    icon: string
+  ): Promise<SoundCategory | null> => {
+    const cleanLabel = label.trim();
+    if (!cleanLabel) return null;
+
+    const existing = [...DEFAULT_CATEGORIES, ...customCategories].find(
+      (c) => c.label.toLowerCase() === cleanLabel.toLowerCase()
+    );
+    if (existing) {
+      return existing;
+    }
+
+    const newCat: SoundCategory = {
+      id: `cat_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+      label: cleanLabel,
+      icon: icon || '🏷️',
+    };
+
+    const updated = [...customCategories, newCat];
+    setCustomCategories(updated);
+    await saveCustomCategories(updated);
+    return newCat;
+  };
+
+  const handleDeleteCategory = async (id: string) => {
+    const updatedCats = customCategories.filter((c) => c.id !== id);
+    setCustomCategories(updatedCats);
+    await saveCustomCategories(updatedCats);
+
+    if (selectedCategory === id) {
+      setSelectedCategory('all');
+    }
+
+    const hasAffected = buttons.some((b) => b.category === id);
+    if (hasAffected) {
+      const updatedButtons = buttons.map((b) =>
+        b.category === id ? { ...b, category: 'custom' } : b
+      );
+      setButtons(updatedButtons);
+      await saveSoundButtons(updatedButtons);
+    }
+  };
+
   const horizontalPadding = 12;
   const gap = 10;
   const columns = 3;
@@ -304,7 +370,7 @@ function ButtonSongApp() {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.categoriesScroll}
             >
-              {DEFAULT_CATEGORIES.map((cat) => {
+              {allFilterCategories.map((cat) => {
                 const active = selectedCategory === cat.id;
                 return (
                   <Pressable
@@ -387,6 +453,7 @@ function ButtonSongApp() {
         <View style={styles.flex}>
           <StudioManagerView
             buttons={buttons}
+            customCategories={customCategories}
             presetsCount={presets.length}
             activeSoundIds={activeSoundIds}
             hapticsEnabled={hapticsEnabled}
@@ -397,6 +464,8 @@ function ButtonSongApp() {
             onToggleFavorite={handleToggleFavorite}
             onDeleteItem={handleDeleteButton}
             onRestorePresets={handleRestorePresets}
+            onCreateCategory={handleCreateCategory}
+            onDeleteCategory={handleDeleteCategory}
           />
         </View>
       )}
@@ -444,10 +513,12 @@ function ButtonSongApp() {
         visible={editorVisible}
         editingItem={editingItem}
         availablePresets={presets}
+        categories={editableCategories}
         defaultServerIp={detectedHostIp}
         initialSourceMode={initialSourceMode}
         onSave={handleSaveButton}
         onDelete={handleDeleteButton}
+        onCreateCategory={handleCreateCategory}
         onClose={() => {
           setEditorVisible(false);
           setEditingItem(null);

@@ -12,11 +12,14 @@ import {
 import {
   DEFAULT_CATEGORIES,
   SoundButtonItem,
+  SoundCategory,
 } from '../types/sound';
+import { extractFirstEmoji } from '../utils/emoji';
 import { formatTimeMs } from './AudioTrimmer';
 
 interface StudioManagerViewProps {
   buttons: SoundButtonItem[];
+  customCategories: SoundCategory[];
   presetsCount: number;
   activeSoundIds: Set<string>;
   hapticsEnabled: boolean;
@@ -27,7 +30,14 @@ interface StudioManagerViewProps {
   onToggleFavorite: (id: string) => void;
   onDeleteItem: (id: string) => Promise<void>;
   onRestorePresets: () => Promise<void>;
+  onCreateCategory: (
+    label: string,
+    icon: string
+  ) => Promise<SoundCategory | null>;
+  onDeleteCategory: (id: string) => Promise<void>;
 }
+
+const CATEGORY_QUICK_ICONS = ['🏷️', '🎙️', '🔥', '🎶', '👾', '🎬', '📢', '🤣'];
 
 const SOURCE_BADGES: Record<string, { label: string; bg: string; fg: string }> = {
   file: { label: 'LOCAL', bg: '#0EA5E926', fg: '#38BDF8' },
@@ -38,6 +48,7 @@ const SOURCE_BADGES: Record<string, { label: string; bg: string; fg: string }> =
 
 export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
   buttons,
+  customCategories,
   presetsCount,
   activeSoundIds,
   hapticsEnabled,
@@ -48,16 +59,22 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
   onToggleFavorite,
   onDeleteItem,
   onRestorePresets,
+  onCreateCategory,
+  onDeleteCategory,
 }) => {
   const [query, setQuery] = useState('');
+  const [showCatForm, setShowCatForm] = useState(false);
+  const [newCatLabel, setNewCatLabel] = useState('');
+  const [newCatIcon, setNewCatIcon] = useState('🏷️');
+  const [customCatEmoji, setCustomCatEmoji] = useState('');
 
   const categoryMap = useMemo(() => {
     const map = new Map<string, string>();
-    for (const c of DEFAULT_CATEGORIES) {
+    for (const c of [...DEFAULT_CATEGORIES, ...customCategories]) {
       map.set(c.id, `${c.icon} ${c.label}`);
     }
     return map;
-  }, []);
+  }, [customCategories]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -73,6 +90,51 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
     );
     return existingPresetIds.size < presetsCount;
   }, [buttons, presetsCount]);
+
+  const handleCreateCategoryPress = async () => {
+    const clean = newCatLabel.trim();
+    if (!clean) {
+      if (Platform.OS === 'web') {
+        window.alert('Escribe un nombre para la categoría.');
+      } else {
+        Alert.alert('Nombre vacío', 'Escribe un nombre para la nueva categoría.');
+      }
+      return;
+    }
+
+    const created = await onCreateCategory(clean, newCatIcon || '🏷️');
+    if (created) {
+      setNewCatLabel('');
+      setNewCatIcon('🏷️');
+      setCustomCatEmoji('');
+      setShowCatForm(false);
+    }
+  };
+
+  const confirmDeleteCategory = (cat: SoundCategory) => {
+    if (Platform.OS === 'web') {
+      if (
+        window.confirm(
+          `¿Eliminar la categoría "${cat.label}"? Los botones en ella pasarán a "Mis Sonidos".`
+        )
+      ) {
+        onDeleteCategory(cat.id);
+      }
+      return;
+    }
+    Alert.alert(
+      'Eliminar categoría',
+      `¿Eliminar "${cat.icon} ${cat.label}"? Los botones en ella pasarán a "Mis Sonidos".`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: () => onDeleteCategory(cat.id),
+        },
+      ]
+    );
+  };
 
   const confirmDelete = (item: SoundButtonItem) => {
     if (Platform.OS === 'web') {
@@ -153,6 +215,104 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
           <Pressable onPress={onRestorePresets} style={styles.restorePill}>
             <Text style={styles.restoreText}>🔄 Restaurar presets</Text>
           </Pressable>
+        )}
+      </View>
+
+      {/* Sección de categorías personalizadas */}
+      <View style={styles.catCard}>
+        <View style={styles.catHeader}>
+          <View>
+            <Text style={styles.catTitle}>🏷️ Categorías</Text>
+            <Text style={styles.catSubtitle}>
+              Crea tus propias pestañas para organizar el tablero
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => setShowCatForm((prev) => !prev)}
+            style={styles.newCatBtn}
+          >
+            <Text style={styles.newCatBtnText}>
+              {showCatForm ? 'Cerrar' : '+ Nueva'}
+            </Text>
+          </Pressable>
+        </View>
+
+        {showCatForm && (
+          <View style={styles.catForm}>
+            <View style={styles.catIconRow}>
+              {CATEGORY_QUICK_ICONS.map((ic) => {
+                const isSelected = !customCatEmoji.trim() && newCatIcon === ic;
+                return (
+                  <Pressable
+                    key={ic}
+                    onPress={() => {
+                      setNewCatIcon(ic);
+                      setCustomCatEmoji('');
+                    }}
+                    style={[
+                      styles.catIconBtn,
+                      isSelected && styles.catIconBtnActive,
+                    ]}
+                  >
+                    <Text style={styles.catIconText}>{ic}</Text>
+                  </Pressable>
+                );
+              })}
+              <TextInput
+                value={customCatEmoji}
+                onChangeText={(txt) => {
+                  setCustomCatEmoji(txt);
+                  const first = extractFirstEmoji(txt);
+                  if (first) {
+                    setNewCatIcon(first);
+                  }
+                }}
+                maxLength={10}
+                style={[
+                  styles.catEmojiCustomInput,
+                  customCatEmoji.trim().length > 0 && styles.catIconBtnActive,
+                ]}
+                placeholder="Otro..."
+                placeholderTextColor="#64748B"
+              />
+            </View>
+
+            <View style={styles.catInputRow}>
+              <TextInput
+                value={newCatLabel}
+                onChangeText={setNewCatLabel}
+                placeholder="Nombre de categoría (ej. Stream, Anime)..."
+                placeholderTextColor="#64748B"
+                maxLength={22}
+                style={styles.catNameInput}
+              />
+              <Pressable
+                onPress={handleCreateCategoryPress}
+                style={styles.catSaveBtn}
+              >
+                <Text style={styles.catSaveBtnText}>Crear</Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
+
+        {customCategories.length > 0 && (
+          <View style={styles.customCatChips}>
+            {customCategories.map((cat) => (
+              <View key={cat.id} style={styles.customCatChip}>
+                <Text style={styles.customCatChipText}>
+                  {cat.icon} {cat.label}
+                </Text>
+                <Pressable
+                  hitSlop={6}
+                  onPress={() => confirmDeleteCategory(cat)}
+                  style={styles.customCatRemoveBtn}
+                >
+                  <Text style={styles.customCatRemoveText}>✕</Text>
+                </Pressable>
+              </View>
+            ))}
+          </View>
         )}
       </View>
 
@@ -371,6 +531,148 @@ const styles = StyleSheet.create({
     color: '#DDD6FE',
     fontSize: 12,
     fontWeight: '700',
+  },
+  catCard: {
+    backgroundColor: '#111827',
+    borderRadius: 18,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#1F2937',
+    gap: 10,
+  },
+  catHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  catTitle: {
+    color: '#F8FAFC',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  catSubtitle: {
+    color: '#94A3B8',
+    fontSize: 11.5,
+    marginTop: 2,
+  },
+  newCatBtn: {
+    backgroundColor: '#3B82F626',
+    borderWidth: 1,
+    borderColor: '#3B82F688',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  newCatBtnText: {
+    color: '#93C5FD',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  catForm: {
+    backgroundColor: '#0B101B',
+    borderRadius: 14,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+    gap: 10,
+  },
+  catIconRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    alignItems: 'center',
+  },
+  catIconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#111827',
+    borderWidth: 1,
+    borderColor: '#1F2937',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  catIconBtnActive: {
+    borderColor: '#3B82F6',
+    backgroundColor: '#3B82F62A',
+  },
+  catIconText: {
+    fontSize: 17,
+  },
+  catEmojiCustomInput: {
+    width: 66,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#111827',
+    borderWidth: 1,
+    borderColor: '#334155',
+    color: '#F8FAFC',
+    textAlign: 'center',
+    fontSize: 13,
+    paddingHorizontal: 6,
+  },
+  catInputRow: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+  },
+  catNameInput: {
+    flex: 1,
+    backgroundColor: '#111827',
+    borderWidth: 1,
+    borderColor: '#334155',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    color: '#F8FAFC',
+    fontSize: 13.5,
+  },
+  catSaveBtn: {
+    backgroundColor: '#3B82F6',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  catSaveBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  customCatChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  customCatChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#334155',
+    borderRadius: 999,
+    paddingLeft: 11,
+    paddingRight: 6,
+    paddingVertical: 5,
+  },
+  customCatChipText: {
+    color: '#E2E8F0',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  customCatRemoveBtn: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#334155',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  customCatRemoveText: {
+    color: '#F8FAFC',
+    fontSize: 10,
+    fontWeight: '800',
   },
   listHeader: {
     flexDirection: 'row',

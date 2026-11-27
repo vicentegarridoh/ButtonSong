@@ -1,12 +1,14 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
-import { SoundButtonItem } from '../types/sound';
+import { SoundButtonItem, SoundCategory } from '../types/sound';
 import { loadPresetSoundButtons } from '../utils/synthWav';
 
 const BUTTONS_WEB_KEY = '@buttonsong_buttons_v1';
+const CATEGORIES_WEB_KEY = '@buttonsong_categories_v1';
 const SERVER_URL_WEB_KEY = '@buttonsong_server_url_v1';
 const HAPTICS_WEB_KEY = '@buttonsong_haptics_v1';
 const BUTTONS_FILENAME = 'buttonsong_buttons_v1.json';
+const CATEGORIES_FILENAME = 'buttonsong_categories_v1.json';
 const CONFIG_FILENAME = 'buttonsong_config_v1.json';
 const HAPTICS_FILENAME = 'buttonsong_haptics_v1.txt';
 const SOUNDS_DIR_NAME = 'buttonsong_sounds';
@@ -269,5 +271,46 @@ export async function saveHapticsEnabled(enabled: boolean): Promise<void> {
       file.create({ intermediates: true, overwrite: true });
     }
     file.write(value);
+  } catch {}
+}
+
+export async function loadCustomCategories(): Promise<SoundCategory[]> {
+  try {
+    let raw: string | null = null;
+    if (Platform.OS === 'web') {
+      raw =
+        typeof localStorage !== 'undefined'
+          ? localStorage.getItem(CATEGORIES_WEB_KEY)
+          : null;
+    } else {
+      const file = new File(Paths.document, CATEGORIES_FILENAME);
+      if (file.exists) {
+        raw = await file.text();
+      }
+    }
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveCustomCategories(
+  categories: SoundCategory[]
+): Promise<void> {
+  const content = JSON.stringify(categories);
+  try {
+    if (Platform.OS === 'web') {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(CATEGORIES_WEB_KEY, content);
+      }
+      return;
+    }
+    const file = new File(Paths.document, CATEGORIES_FILENAME);
+    if (!file.exists) {
+      file.create({ intermediates: true, overwrite: true });
+    }
+    file.write(content);
   } catch {}
 }

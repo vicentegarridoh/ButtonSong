@@ -25,20 +25,26 @@ import {
 import {
   BUTTON_COLORS,
   BUTTON_EMOJIS,
-  EDITABLE_CATEGORIES,
   SoundButtonItem,
+  SoundCategory,
   SoundSourceType,
 } from '../types/sound';
+import { extractFirstEmoji } from '../utils/emoji';
 import { AudioTrimmer, MAX_CLIP_DURATION_MS } from './AudioTrimmer';
 
 interface ButtonEditorModalProps {
   visible: boolean;
   editingItem: SoundButtonItem | null;
   availablePresets: SoundButtonItem[];
+  categories: SoundCategory[];
   defaultServerIp: string;
   initialSourceMode?: 'file' | 'web' | 'preset';
   onSave: (item: SoundButtonItem) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+  onCreateCategory: (
+    label: string,
+    icon: string
+  ) => Promise<SoundCategory | null>;
   onClose: () => void;
 }
 
@@ -61,10 +67,12 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
   visible,
   editingItem,
   availablePresets,
+  categories,
   defaultServerIp,
   initialSourceMode = 'file',
   onSave,
   onDelete,
+  onCreateCategory,
   onClose,
 }) => {
   const [name, setName] = useState('');
@@ -92,6 +100,9 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
   const [serverOnline, setServerOnline] = useState<boolean | null>(null);
   const [showServerConfig, setShowServerConfig] = useState(false);
   const [tempOwnedUri, setTempOwnedUri] = useState<string | null>(null);
+  const [showInlineCat, setShowInlineCat] = useState(false);
+  const [inlineCatName, setInlineCatName] = useState('');
+  const [inlineCatIcon, setInlineCatIcon] = useState('');
 
   const [saving, setSaving] = useState(false);
 
@@ -117,6 +128,9 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
     setLoadingWeb(false);
     setTempOwnedUri(null);
     setWebJobId(null);
+    setShowInlineCat(false);
+    setInlineCatName('');
+    setInlineCatIcon('');
 
     getSavedServerUrl(defaultServerIp).then((saved) => {
       setServerUrl(saved);
@@ -335,10 +349,9 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
 
   const handleCustomEmojiChange = (text: string) => {
     setCustomEmoji(text);
-    const trimmed = text.trim();
-    if (trimmed) {
-      const chars = Array.from(trimmed);
-      setEmoji(chars[0] || '🔊');
+    const first = extractFirstEmoji(text);
+    if (first) {
+      setEmoji(first);
     }
   };
 
@@ -879,7 +892,7 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
             {/* Categoría y favorito */}
             <Text style={styles.label}>Categoría</Text>
             <View style={styles.chipRow}>
-              {EDITABLE_CATEGORIES.map((cat) => {
+              {categories.map((cat) => {
                 const selected = category === cat.id;
                 return (
                   <Pressable
@@ -899,7 +912,54 @@ export const ButtonEditorModal: React.FC<ButtonEditorModalProps> = ({
                   </Pressable>
                 );
               })}
+
+              <Pressable
+                onPress={() => setShowInlineCat((prev) => !prev)}
+                style={[styles.catChip, styles.newInlineCatChip]}
+              >
+                <Text style={styles.newInlineCatChipText}>
+                  {showInlineCat ? '✕ Cancelar' : '+ Nueva'}
+                </Text>
+              </Pressable>
             </View>
+
+            {showInlineCat && (
+              <View style={styles.inlineCatBox}>
+                <TextInput
+                  value={inlineCatIcon}
+                  onChangeText={setInlineCatIcon}
+                  maxLength={10}
+                  style={styles.inlineCatIconInput}
+                  placeholder="🏷️"
+                  placeholderTextColor="#64748B"
+                />
+                <TextInput
+                  value={inlineCatName}
+                  onChangeText={setInlineCatName}
+                  maxLength={22}
+                  style={[styles.input, styles.flex]}
+                  placeholder="Nombre de categoría..."
+                  placeholderTextColor="#64748B"
+                />
+                <Pressable
+                  onPress={async () => {
+                    const clean = inlineCatName.trim();
+                    if (!clean) return;
+                    const chosenIcon = extractFirstEmoji(inlineCatIcon) || '🏷️';
+                    const created = await onCreateCategory(clean, chosenIcon);
+                    if (created) {
+                      setCategory(created.id);
+                      setInlineCatName('');
+                      setInlineCatIcon('');
+                      setShowInlineCat(false);
+                    }
+                  }}
+                  style={styles.inlineCatSaveBtn}
+                >
+                  <Text style={styles.inlineCatSaveText}>Crear</Text>
+                </Pressable>
+              </View>
+            )}
 
             <Pressable
               onPress={() => setIsFavorite((prev) => !prev)}
@@ -1301,6 +1361,43 @@ const styles = StyleSheet.create({
     color: '#E2E8F0',
     fontSize: 13,
     fontWeight: '600',
+  },
+  newInlineCatChip: {
+    borderColor: '#3B82F688',
+    backgroundColor: '#3B82F61A',
+  },
+  newInlineCatChipText: {
+    color: '#93C5FD',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  inlineCatBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+  },
+  inlineCatIconInput: {
+    width: 48,
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#334155',
+    borderRadius: 12,
+    paddingVertical: 11,
+    color: '#F8FAFC',
+    fontSize: 18,
+    textAlign: 'center',
+  },
+  inlineCatSaveBtn: {
+    backgroundColor: '#3B82F6',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  inlineCatSaveText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '800',
   },
   favoriteToggle: {
     marginTop: 14,
