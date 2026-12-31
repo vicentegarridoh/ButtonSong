@@ -19,6 +19,12 @@ import {
 import { extractFirstEmoji } from '../utils/emoji';
 import { formatTimeMs } from './AudioTrimmer';
 
+const RETRO_FONT = Platform.select({
+  ios: 'Courier-Bold',
+  android: 'monospace',
+  default: 'monospace',
+});
+
 interface StudioManagerViewProps {
   buttons: SoundButtonItem[];
   customCategories: SoundCategory[];
@@ -513,6 +519,7 @@ export const StudioManagerView: React.FC<StudioManagerViewProps> = ({
 
 function createStyles(theme: AppTheme) {
   const { colors } = theme;
+  const isRetro = theme.id === 'retro';
   return StyleSheet.create({
     flex: {
       flex: 1,
@@ -525,9 +532,9 @@ function createStyles(theme: AppTheme) {
     },
     heroCard: {
       backgroundColor: colors.surface,
-      borderRadius: 20,
+      borderRadius: isRetro ? 2 : 20,
       padding: 16,
-      borderWidth: 1,
+      borderWidth: isRetro ? 2 : 1,
       borderColor: colors.border,
       gap: 8,
     },
@@ -535,6 +542,7 @@ function createStyles(theme: AppTheme) {
       color: colors.text,
       fontSize: 18,
       fontWeight: '800',
+      fontFamily: isRetro ? RETRO_FONT : undefined,
     },
     heroSubtitle: {
       color: colors.textSecondary,
@@ -548,11 +556,11 @@ function createStyles(theme: AppTheme) {
     },
     quickCreateBtn: {
       flex: 1,
-      borderRadius: 14,
+      borderRadius: isRetro ? 2 : 14,
       paddingVertical: 12,
       alignItems: 'center',
       justifyContent: 'center',
-      borderWidth: 1.5,
+      borderWidth: isRetro ? 2 : 1.5,
       gap: 4,
     },
     quickLocal: {
@@ -577,9 +585,9 @@ function createStyles(theme: AppTheme) {
     },
     sectionCard: {
       backgroundColor: colors.surface,
-      borderRadius: 18,
+      borderRadius: isRetro ? 2 : 18,
       padding: 14,
-      borderWidth: 1,
+      borderWidth: isRetro ? 2 : 1,
       borderColor: colors.border,
       gap: 10,
     },
@@ -592,6 +600,7 @@ function createStyles(theme: AppTheme) {
       color: colors.text,
       fontSize: 15,
       fontWeight: '800',
+      fontFamily: isRetro ? RETRO_FONT : undefined,
     },
     sectionSubtitle: {
       color: colors.textSecondary,
@@ -600,23 +609,27 @@ function createStyles(theme: AppTheme) {
     },
     themeRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       gap: 10,
     },
     themeChip: {
-      flex: 1,
+      flexGrow: 1,
+      flexBasis: '46%',
+      minWidth: '46%',
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 8,
       paddingVertical: 11,
-      borderRadius: 12,
+      paddingHorizontal: 10,
+      borderRadius: isRetro ? 2 : 12,
       backgroundColor: colors.surfaceDeep,
-      borderWidth: 1.5,
+      borderWidth: isRetro ? 2 : 1.5,
       borderColor: colors.borderStrong,
     },
     themeChipActive: {
       backgroundColor: colors.accentSoft,
-      borderColor: colors.accent,
+      borderColor: isRetro ? '#FACC15' : colors.accent,
     },
     themeChipIcon: {
       fontSize: 16,
@@ -625,6 +638,7 @@ function createStyles(theme: AppTheme) {
       color: colors.textSecondary,
       fontSize: 13,
       fontWeight: '700',
+      fontFamily: isRetro ? RETRO_FONT : undefined,
     },
     themeChipTextActive: {
       color: colors.text,

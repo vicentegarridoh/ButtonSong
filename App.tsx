@@ -47,6 +47,12 @@ import { loadPresetSoundButtons } from './src/utils/synthWav';
 
 type ActiveTab = 'board' | 'studio';
 
+const RETRO_FONT = Platform.select({
+  ios: 'Courier-Bold',
+  android: 'monospace',
+  default: 'monospace',
+});
+
 function ButtonSongApp() {
   const { width: windowWidth } = useWindowDimensions();
   const [activeTab, setActiveTab] = useState<ActiveTab>('board');
@@ -396,13 +402,16 @@ function ButtonSongApp() {
             style={[
               styles.stopAllBtn,
               theme.id === 'pastel' && styles.stopAllBtnPastel,
+              theme.id === 'retro' && styles.stopAllBtnRetro,
               activeCount > 0 && styles.stopAllBtnActive,
             ]}
           >
             <Text
               style={[
                 styles.stopAllText,
-                (activeCount > 0 || theme.id === 'pastel') &&
+                (activeCount > 0 ||
+                  theme.id === 'pastel' ||
+                  theme.id === 'retro') &&
                   styles.stopAllTextActive,
               ]}
             >
@@ -639,6 +648,7 @@ export default function App() {
 
 function createStyles(theme: AppTheme) {
   const { colors } = theme;
+  const isRetro = theme.id === 'retro';
   return StyleSheet.create({
     safeArea: {
       flex: 1,
@@ -671,6 +681,7 @@ function createStyles(theme: AppTheme) {
       fontSize: 22,
       fontWeight: '900',
       letterSpacing: -0.3,
+      fontFamily: isRetro ? RETRO_FONT : undefined,
     },
     liveBadge: {
       flexDirection: 'row',
@@ -681,7 +692,7 @@ function createStyles(theme: AppTheme) {
       borderColor: '#4ADE8066',
       paddingHorizontal: 8,
       paddingVertical: 3,
-      borderRadius: 999,
+      borderRadius: isRetro ? 2 : 999,
     },
     liveBadgeDot: {
       width: 6,
@@ -707,15 +718,15 @@ function createStyles(theme: AppTheme) {
     iconHeaderBtn: {
       width: 38,
       height: 38,
-      borderRadius: 12,
+      borderRadius: isRetro ? 2 : 12,
       backgroundColor: colors.surface,
-      borderWidth: 1,
+      borderWidth: isRetro ? 2 : 1,
       borderColor: colors.border,
       alignItems: 'center',
       justifyContent: 'center',
     },
     iconHeaderBtnActive: {
-      borderColor: colors.accent,
+      borderColor: isRetro ? '#FACC15' : colors.accent,
       backgroundColor: colors.accentSoft,
     },
     iconHeaderText: {
@@ -724,9 +735,9 @@ function createStyles(theme: AppTheme) {
     stopAllBtn: {
       paddingHorizontal: 13,
       paddingVertical: 9,
-      borderRadius: 12,
+      borderRadius: isRetro ? 2 : 12,
       backgroundColor: colors.surface,
-      borderWidth: 1,
+      borderWidth: isRetro ? 2 : 1,
       borderColor: colors.border,
     },
     stopAllBtnPastel: {
@@ -734,14 +745,21 @@ function createStyles(theme: AppTheme) {
       borderColor: '#E55A44',
       borderRadius: 14,
     },
+    stopAllBtnRetro: {
+      backgroundColor: '#E11D48',
+      borderColor: '#05030A',
+      borderWidth: 2,
+      borderRadius: 2,
+    },
     stopAllBtnActive: {
       backgroundColor: '#EF4444',
-      borderColor: '#FCA5A5',
+      borderColor: isRetro ? '#FACC15' : '#FCA5A5',
     },
     stopAllText: {
       color: colors.textSecondary,
       fontSize: 12.5,
       fontWeight: '800',
+      fontFamily: isRetro ? RETRO_FONT : undefined,
     },
     stopAllTextActive: {
       color: '#FFFFFF',
@@ -753,14 +771,15 @@ function createStyles(theme: AppTheme) {
     },
     searchInput: {
       backgroundColor: colors.surface,
-      borderWidth: 1,
+      borderWidth: isRetro ? 2 : 1,
       borderColor: colors.border,
-      borderRadius: 14,
+      borderRadius: isRetro ? 2 : 14,
       paddingHorizontal: 14,
       paddingVertical: 10,
       paddingRight: 40,
       color: colors.text,
       fontSize: 14,
+      fontFamily: isRetro ? RETRO_FONT : undefined,
     },
     clearSearchBtn: {
       position: 'absolute',
@@ -788,19 +807,20 @@ function createStyles(theme: AppTheme) {
     categoryPill: {
       paddingHorizontal: 13,
       paddingVertical: 7,
-      borderRadius: 999,
+      borderRadius: isRetro ? 2 : 999,
       backgroundColor: colors.surface,
-      borderWidth: 1,
+      borderWidth: isRetro ? 2 : 1,
       borderColor: colors.border,
     },
     categoryPillActive: {
       backgroundColor: colors.accentSoft,
-      borderColor: colors.accent,
+      borderColor: isRetro ? '#FACC15' : colors.accent,
     },
     categoryText: {
       color: colors.textSecondary,
       fontSize: 12.5,
       fontWeight: '600',
+      fontFamily: isRetro ? RETRO_FONT : undefined,
     },
     categoryTextActive: {
       color: colors.text,
@@ -881,17 +901,22 @@ function createStyles(theme: AppTheme) {
       justifyContent: 'center',
       gap: 8,
       paddingVertical: 10,
-      borderRadius: theme.id === 'pastel' ? 999 : 14,
+      borderRadius: theme.id === 'pastel' ? 999 : isRetro ? 2 : 14,
       backgroundColor:
         theme.id === 'pastel' ? colors.surfaceAlt : 'transparent',
-      borderWidth: theme.id === 'pastel' ? 1 : 0,
-      borderColor: theme.id === 'pastel' ? colors.border : 'transparent',
+      borderWidth: theme.id === 'pastel' ? 1 : isRetro ? 2 : 0,
+      borderColor:
+        isRetro
+          ? colors.border
+          : theme.id === 'pastel'
+            ? colors.border
+            : 'transparent',
     },
     bottomTabActive: {
       backgroundColor:
         theme.id === 'pastel' ? colors.surface : colors.surfaceAlt,
-      borderWidth: 1,
-      borderColor: colors.borderStrong,
+      borderWidth: isRetro ? 2 : 1,
+      borderColor: isRetro ? '#FACC15' : colors.borderStrong,
     },
     bottomTabIcon: {
       fontSize: 16,
@@ -900,6 +925,7 @@ function createStyles(theme: AppTheme) {
       color: colors.textSecondary,
       fontSize: 13.5,
       fontWeight: '700',
+      fontFamily: isRetro ? RETRO_FONT : undefined,
     },
     bottomTabLabelActive: {
       color: colors.text,

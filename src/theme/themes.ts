@@ -1,4 +1,4 @@
-export type AppThemeId = 'dark' | 'light' | 'pastel';
+export type AppThemeId = 'dark' | 'light' | 'pastel' | 'retro';
 
 export interface AppTheme {
   id: AppThemeId;
@@ -151,6 +151,101 @@ export function getPastelCategoryStyle(
   return PASTEL_CATEGORY_CYCLE[index % PASTEL_CATEGORY_CYCLE.length];
 }
 
+export interface RetroPadPalette {
+  cardBg: string;
+  bevelColor: string;
+  shadowColor: string;
+  textColor: string;
+  dotColor: string;
+}
+
+const RETRO_PAD_MAP: Record<string, RetroPadPalette> = {
+  '#EF4444': {
+    cardBg: '#DC2626',
+    bevelColor: '#FCA5A5',
+    shadowColor: '#05030A',
+    textColor: '#FFFFFF',
+    dotColor: '#7F1D1D',
+  },
+  '#F97316': {
+    cardBg: '#EA580C',
+    bevelColor: '#FDBA74',
+    shadowColor: '#05030A',
+    textColor: '#FFFFFF',
+    dotColor: '#7C2D12',
+  },
+  '#EAB308': {
+    cardBg: '#FACC15',
+    bevelColor: '#FEF9C3',
+    shadowColor: '#05030A',
+    textColor: '#111827',
+    dotColor: '#A16207',
+  },
+  '#22C55E': {
+    cardBg: '#16A34A',
+    bevelColor: '#86EFAC',
+    shadowColor: '#05030A',
+    textColor: '#FFFFFF',
+    dotColor: '#14532D',
+  },
+  '#14B8A6': {
+    cardBg: '#0D9488',
+    bevelColor: '#5EEAD4',
+    shadowColor: '#05030A',
+    textColor: '#FFFFFF',
+    dotColor: '#134E4A',
+  },
+  '#06B6D4': {
+    cardBg: '#0891B2',
+    bevelColor: '#67E8F9',
+    shadowColor: '#05030A',
+    textColor: '#FFFFFF',
+    dotColor: '#164E63',
+  },
+  '#3B82F6': {
+    cardBg: '#2563EB',
+    bevelColor: '#93C5FD',
+    shadowColor: '#05030A',
+    textColor: '#FFFFFF',
+    dotColor: '#1E3A8A',
+  },
+  '#6366F1': {
+    cardBg: '#4F46E5',
+    bevelColor: '#A5B4FC',
+    shadowColor: '#05030A',
+    textColor: '#FFFFFF',
+    dotColor: '#312E81',
+  },
+  '#8B5CF6': {
+    cardBg: '#7C3AED',
+    bevelColor: '#C4B5FD',
+    shadowColor: '#05030A',
+    textColor: '#FFFFFF',
+    dotColor: '#4C1D95',
+  },
+  '#EC4899': {
+    cardBg: '#DB2777',
+    bevelColor: '#F9A8D4',
+    shadowColor: '#05030A',
+    textColor: '#FFFFFF',
+    dotColor: '#831843',
+  },
+};
+
+export function getRetroPadStyle(hexColor: string): RetroPadPalette {
+  const key = hexColor.toUpperCase();
+  if (RETRO_PAD_MAP[key]) {
+    return RETRO_PAD_MAP[key];
+  }
+  return {
+    cardBg: hexColor,
+    bevelColor: '#FFFFFF88',
+    shadowColor: '#05030A',
+    textColor: '#FFFFFF',
+    dotColor: '#05030A',
+  };
+}
+
 export const THEMES: Record<AppThemeId, AppTheme> = {
   dark: {
     id: 'dark',
@@ -233,12 +328,40 @@ export const THEMES: Record<AppThemeId, AppTheme> = {
       dangerBorder: '#FCA5A5',
     },
   },
+  retro: {
+    id: 'retro',
+    label: 'Retro 8-Bit',
+    icon: '👾',
+    statusBarStyle: 'light',
+    colors: {
+      bg: '#130E24',
+      surface: '#1F183D',
+      surfaceAlt: '#2C2254',
+      surfaceDeep: '#0D091A',
+      border: '#4C3D82',
+      borderStrong: '#8B74DC',
+      text: '#FEFCE8',
+      textSecondary: '#C4B5FD',
+      textMuted: '#8B7EC8',
+      bottomBar: '#0D091A',
+      accent: '#E11D48',
+      accentSoft: '#E11D4838',
+      accentText: '#FDE047',
+      padBg: '#1F183D',
+      padDurationBg: '#090612',
+      padDurationText: '#FACC15',
+      dangerBg: '#7F1D1D',
+      dangerText: '#FEF08A',
+      dangerBorder: '#FACC15',
+    },
+  },
 };
 
 export const THEME_LIST: AppTheme[] = [
   THEMES.pastel,
   THEMES.light,
   THEMES.dark,
+  THEMES.retro,
 ];
 
 export function getThemeById(id: string | null | undefined): AppTheme {

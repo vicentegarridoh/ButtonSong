@@ -178,16 +178,36 @@ Cada hito produce una versión funcional y verificable en el teléfono antes de 
   - Selector para cambiar entre **Claro** y **Oscuro** desde **🛠️ Estudio**, con guardado persistente de la preferencia elegida.
 - [x] **Estilo Pastel**:
   - Tarjetas completas en tonos pastel suaves con base 3D profunda, fondo crema cálido (`#FAF7F2`), botón coral de Detener y píldoras de categorías en colores pastel individuales.
-- [ ] **Estilos adicionales** *(por definir)*:
-  - Arquitectura preparada para sumar nuevos estilos visuales de tablero/botones próximamente.
+- [x] **Estilo Retro / Pixel 8-Bit**:
+  - Estética arcade/consola clásica con bordes rectos (sin redondeo), sombra sólida desplazada estilo 8-bit y paleta retro de alto contraste.
 
 ---
 
-### Extra Final — Nivelación de volumen
+### Hito 8 — Grabación directa desde el micrófono
+**Objetivo:** Permitir grabar voz, bromas o sonidos en vivo desde el teléfono y convertirlos en un botón recortable.
+
+- [ ] Solicitar permisos de micrófono (`requestRecordingPermissionsAsync` de `expo-audio`) y configurar `allowsRecording: true`.
+- [ ] Agregar acceso rápido **🎙️ Grabar** en **🛠️ Estudio** y pestaña de grabación dentro de `ButtonEditorModal`:
+  - Botón para iniciar/detener grabación con cronómetro en vivo (máximo 1 minuto) e indicador visual de grabación activa.
+  - Guardar la grabación en `Paths.document/buttonsong_sounds/` y cargarla automáticamente en el `AudioTrimmer` para recortarla, darle color/emoji y guardarla.
+
+---
+
+### Hito 9 — Reordenar botones y Botón aleatorio
+**Objetivo:** Tener control total del orden del tablero y poder disparar sonidos al azar.
+
+- [ ] **Reordenar botones en `🛠️ Estudio`**:
+  - Controles para subir/bajar botones (o mover al principio) y guardar el orden personalizado en `storageService`.
+- [ ] **Botón aleatorio (`🎲 Sorpresa`)**:
+  - Botón rápido en la cabecera del tablero (o modo configurable) que elija y reproduzca un sonido al azar de la categoría/filtro activo actual (evitando repetir el mismo dos veces seguidas si hay más de uno).
+
+---
+
+### Hito 10 — Nivelación de volumen (Extra Final)
 **Objetivo:** Que todos los sonidos del tablero suenen a un volumen equilibrado entre sí.
 
-- [ ] Analizar/normalizar el nivel de volumen de los audios importados (locales o web) para evitar que un botón suene demasiado fuerte o demasiado bajo respecto al resto.
-- [ ] Incluir opcionalmente un control de ganancia/volumen individual por botón en el apartado de edición.
+- [ ] Control de volumen/ganancia individual por botón (0% a 100%) conectado a `player.volume` en `audioEngine` y editable desde `ButtonEditorModal`.
+- [ ] Normalización automática de volumen (`loudnorm`) para audios procesados en `server/` (YouTube/Web) y análisis/ajuste de nivel en audios locales WAV/importados para evitar diferencias bruscas entre botones.
 
 ---
 

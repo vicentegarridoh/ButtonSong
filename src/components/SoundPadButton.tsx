@@ -1,7 +1,17 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { AppTheme, getPastelPadStyle } from '../theme/themes';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  AppTheme,
+  getPastelPadStyle,
+  getRetroPadStyle,
+} from '../theme/themes';
 import { SoundButtonItem } from '../types/sound';
+
+const RETRO_FONT = Platform.select({
+  ios: 'Courier-Bold',
+  android: 'monospace',
+  default: 'monospace',
+});
 
 interface SoundPadButtonProps {
   item: SoundButtonItem;
@@ -35,13 +45,104 @@ export const SoundPadButton: React.FC<SoundPadButtonProps> = ({
   const { colors } = theme;
   const isLight = theme.id === 'light';
   const isPastel = theme.id === 'pastel';
+  const isRetro = theme.id === 'retro';
   const pastel = isPastel ? getPastelPadStyle(item.color) : null;
+  const retro = isRetro ? getRetroPadStyle(item.color) : null;
 
   const effectiveDurationMs = Math.max(
     100,
     (item.endMs && item.endMs > item.startMs ? item.endMs : item.durationMs) -
       (item.startMs || 0)
   );
+
+  if (isRetro && retro) {
+    return (
+      <View style={[styles.outerWrapper, { width }]}>
+        {/* Sombra dura desplazada estilo 8-bit */}
+        <View
+          style={[
+            styles.retroShadowBase,
+            { backgroundColor: retro.shadowColor },
+          ]}
+        />
+
+        <Pressable
+          onPressIn={() => setPressed(true)}
+          onPressOut={() => setPressed(false)}
+          onPress={() => onPlay(item)}
+          style={styles.retroPressableArea}
+        >
+          <View
+            style={[
+              styles.retroCard,
+              {
+                backgroundColor: retro.cardBg,
+                borderColor: isPlaying ? '#FACC15' : '#05030A',
+                transform: [
+                  { translateX: pressed ? 4 : 0 },
+                  { translateY: pressed ? 4 : 0 },
+                ],
+              },
+            ]}
+          >
+            {/* Borde superior pixelado luminoso */}
+            <View
+              style={[
+                styles.retroBevelTop,
+                { backgroundColor: retro.bevelColor },
+              ]}
+            />
+
+            <View style={styles.topRow}>
+              <View
+                style={[
+                  styles.retroLedSquare,
+                  {
+                    backgroundColor: isPlaying ? '#FACC15' : retro.dotColor,
+                    borderColor: '#05030A',
+                  },
+                ]}
+              />
+
+              <View style={styles.topRightBadges}>
+                {item.isFavorite && <Text style={styles.favBadge}>⭐</Text>}
+                <View
+                  style={[
+                    styles.retroDurationChip,
+                    {
+                      backgroundColor: colors.padDurationBg,
+                      borderColor: '#05030A',
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.retroDurationText,
+                      { color: colors.padDurationText },
+                    ]}
+                  >
+                    {formatDurationMs(effectiveDurationMs)}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.retroCenterContent}>
+              <Text style={styles.retroEmoji}>{item.emoji}</Text>
+              <Text
+                style={[styles.retroName, { color: retro.textColor }]}
+                numberOfLines={2}
+              >
+                {item.name}
+              </Text>
+            </View>
+
+            <View style={styles.retroSpacer} />
+          </View>
+        </Pressable>
+      </View>
+    );
+  }
 
   if (isPastel && pastel) {
     return (
@@ -349,5 +450,71 @@ const styles = StyleSheet.create({
     width: '40%',
     alignSelf: 'center',
     borderRadius: 999,
+  },
+  retroShadowBase: {
+    position: 'absolute',
+    left: 5,
+    right: 0,
+    top: 5,
+    bottom: 0,
+    borderRadius: 2,
+  },
+  retroPressableArea: {
+    flex: 1,
+    marginRight: 4,
+    marginBottom: 4,
+  },
+  retroCard: {
+    flex: 1,
+    borderRadius: 2,
+    borderWidth: 2.5,
+    paddingHorizontal: 7,
+    paddingTop: 7,
+    paddingBottom: 7,
+    justifyContent: 'space-between',
+    overflow: 'hidden',
+  },
+  retroBevelTop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 3,
+    opacity: 0.75,
+  },
+  retroLedSquare: {
+    width: 8,
+    height: 8,
+    borderRadius: 0,
+    borderWidth: 1.5,
+  },
+  retroDurationChip: {
+    borderRadius: 2,
+    paddingHorizontal: 5,
+    paddingVertical: 1.5,
+    borderWidth: 1.5,
+  },
+  retroDurationText: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    fontFamily: RETRO_FONT,
+  },
+  retroCenterContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  retroEmoji: {
+    fontSize: 34,
+  },
+  retroName: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    fontFamily: RETRO_FONT,
+    textAlign: 'center',
+    lineHeight: 14,
+  },
+  retroSpacer: {
+    height: 2,
   },
 });
